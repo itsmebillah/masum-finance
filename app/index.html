@@ -256,7 +256,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
         <div id="menu" class="menu hidden">
           <button id="mNotes">Important Notes</button>
           <button id="mProfile">Profile</button>
-          <button id="mBudget">বাজেট সেটিংস (One-time মার্ক)</button>
           <button id="mSettings">সেটিংস</button>
           <button id="mLogout">Log out</button>
         </div>
@@ -881,7 +880,7 @@ function openKpiModal(id, C){
     const net = round2(C.owedTotal - C.oweTotal);
     h='<h2>নিট লোন</h2><div class="pill"><span>আমি পাই</span><b>'+fmt(C.owedTotal)+'</b></div><div class="pill"><span>আমি দেব</span><b>'+fmt(C.oweTotal)+'</b></div><div class="pill"><span><b>নিট</b></span><b>'+(net>=0?'+ ':'- ')+fmt(Math.abs(net))+'</b></div><div class="note">'+(net>=0?'সব মিলিয়ে তুমি পাবে।':'সব মিলিয়ে তুমি দেবে।')+'</div>';
   } else if(id==='budget' || id==='remaining'){
-    h='<h2>Monthly Budget - all categories</h2>'+Object.entries(C.perCat).map(([n,c])=>'<div class="pill"><span>'+esc(n)+'</span><b>'+fmt(c.spent)+' / '+fmt(c.budget)+'</b></div>').join('')+'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.budgetSpent)+' / '+fmt(C.budgetTotal)+'</b></div><div class="note">ভাড়া, মেস বাজার, মেস আদারস বাজেটে ধরা হয়, কিন্তু গতির সতর্কতা দেয় না (মাসে একবারের খরচ)। বদলাতে চাইলে মেনু → বাজেট সেটিংস।</div>';
+    h='<h2>Monthly Budget - all categories</h2>'+Object.entries(C.perCat).map(([n,c])=>'<div class="pill"><span>'+esc(n)+'</span><b>'+fmt(c.spent)+' / '+fmt(c.budget)+'</b></div>').join('')+'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.budgetSpent)+' / '+fmt(C.budgetTotal)+'</b></div><div class="note">ভাড়া, মেস বাজার, মেস আদারস বাজেটে ধরা হয়, কিন্তু গতির সতর্কতা দেয় না (মাসে একবারের খরচ)। বদলাতে চাইলে মেনু → সেটিংস → বাজেট সেটিংস।</div>';
   } else { return; }
   openModal(h);
 }
@@ -1234,6 +1233,8 @@ function openSettings(){
   openModal('<h2>সেটিংস</h2>'
     +'<h3>রিপোর্ট</h3>'
     +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="downloadMonthReport()">মাসের রিপোর্ট ডাউনলোড (CSV) - '+esc(monthLabel(S.selectedMonth))+'</button>'
+    +'<h3>বাজেট</h3>'
+    +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="openBudgetSettings()">বাজেট সেটিংস</button>'
     +'<h3>ডেটা ব্যাকআপ</h3>'
     +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="exportAllData()">সব ডেটা এক্সপোর্ট (JSON)</button>'
     +'<label>ব্যাকআপ ফাইল থেকে ডেটা ফেরান</label><input type="file" id="importFile" accept=".json,application/json" onchange="importBackupFile(this)">'
@@ -1312,7 +1313,6 @@ function init(){
   document.addEventListener('click', ()=>$('#menu').classList.add('hidden'));
   $('#mNotes').onclick = ()=>{ openNotes(); };
   $('#mProfile').onclick = ()=>{ openProfile(); };
-  $('#mBudget').onclick = ()=>{ openBudgetSettings(); };
   $('#mSettings').onclick = ()=>{ openSettings(); };
   $('#mLogout').onclick = ()=>{ doLogout(); };
   $$('.tabs button, .bottomnav button').forEach(b=>{ b.onclick=()=>switchTab(b.dataset.tab); });
