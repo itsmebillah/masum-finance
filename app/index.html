@@ -20,7 +20,7 @@
   --blue:#1565c0; --blue2:#1e88e5;
 }
 *{box-sizing:border-box}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--text);padding-bottom:90px}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans Bengali",sans-serif;background:var(--bg);color:var(--text);padding-bottom:90px;overflow-x:hidden}
 h1,h2,h3{margin:0}
 button{font-family:inherit;cursor:pointer}
 input,select,textarea{font-family:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;width:100%;background:#fff;color:var(--text)}
@@ -49,9 +49,6 @@ header .icon-btn{background:#1b3a6b;color:#fff;border:1px solid #2c4d80;border-r
 .menu{position:absolute;right:12px;top:56px;background:#fff;color:var(--text);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);min-width:200px;overflow:hidden;z-index:60}
 .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 16px;font-size:15px;border-bottom:1px solid var(--border)}
 .menu button:last-child{border-bottom:0}
-.tabs{display:flex;gap:6px;max-width:1100px;margin:10px auto 0;padding:0 2px}
-.tabs button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid #2c4d80;background:#1b3a6b;color:#cfe0f7;font-size:14px;font-weight:600}
-.tabs button.active{background:var(--gold);border-color:var(--gold);color:#231a02}
 /* ---------- layout ---------- */
 .wrap{max-width:1100px;margin:0 auto;padding:14px 14px 20px}
 .banner{border-radius:14px;padding:14px 16px;color:#fff;margin:4px 0 14px;background:linear-gradient(90deg,#1f9d63,#27ae60)}
@@ -90,6 +87,8 @@ header .icon-btn{background:#1b3a6b;color:#fff;border:1px solid #2c4d80;border-r
 .grid2{display:grid;grid-template-columns:1fr;gap:14px}
 @media(min-width:760px){.grid2{grid-template-columns:1fr 1fr}}
 table{width:100%;border-collapse:collapse;font-size:13.5px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.table-wide{min-width:620px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
 th{color:var(--muted);font-size:12px}
 td.num,th.num{text-align:right;white-space:nowrap}
@@ -128,7 +127,7 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
 .bottomnav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--border);display:flex;z-index:50}
 .bottomnav button{flex:1;padding:11px 4px 13px;background:none;border:0;font-size:13.5px;font-weight:700;color:var(--muted)}
 .bottomnav button.active{color:var(--navy)}
-@media(min-width:760px){.bottomnav{display:none}body{padding-bottom:40px}#ticker{bottom:0}}
+@media(min-width:760px){body{padding-bottom:40px}#ticker{bottom:0}}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#1a2433;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .empty{color:var(--muted);font-size:14px;padding:8px 0}
 .acct-bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
@@ -169,11 +168,6 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
     <button class="icon-btn" id="menuBtn" title="Menu">⋯</button>
   </div>
   <div class="head-sub"><span class="dot">●</span> Live • <span id="updatedAt">-</span></div>
-  <div class="tabs">
-    <button data-tab="overview" class="active">Overview</button>
-    <button data-tab="invest">বিনিয়োগ ও লোন</button>
-    <button data-tab="market">বাজার বিশ্লেষণ</button>
-  </div>
   <div id="menu" class="menu hidden">
     <button id="mNotes">Important Notes</button>
     <button id="mProfile">Profile</button>
@@ -647,7 +641,7 @@ function renderRecent(C){
     ...S.investTx.map(r=>({...r,_t:'Invest'}))
   ].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,12);
   $('#recentTx').innerHTML = all.length
-    ? '<table><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="num">Amount</th></tr>'+all.map(r=>txRow(r,r._t)).join('')+'</table>'
+    ? '<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="num">Amount</th></tr>'+all.map(r=>txRow(r,r._t)).join('')+'</table></div>'
     : '<div class="empty">কোনো লেনদেন নেই।</div>';
 }
 function renderDaan(C){
@@ -677,9 +671,9 @@ function renderInvestTab(C){
   $('#sipCard').innerHTML = sip.name ? '<div class="pill"><span>ইউনিট</span><b>'+fmt(sip.shares)+'</b></div><div class="pill"><span>গড় দাম</span><b>'+fmt(sip.avg_cost)+'</b></div><div class="pill"><span>NAV</span><b>'+fmt(sip.current_price)+'</b></div><div class="pill"><span>মোট খরচ</span><b>'+fmt(Number(sip.shares||0)*Number(sip.avg_cost||0))+'</b></div><div class="pill"><span>বর্তমান মূল্য</span><b>'+fmt(Number(sip.shares||0)*Number(sip.current_price||0))+'</b></div><div class="note">SIP '+fmt(Number(settingsGet('sip_amount','2000'))||2000)+' টাকা প্রতি মাসে, মাসের '+settingsGet('sip_day','15')+' তারিখে।</div>' : '<div class="empty">SIP ডেটা এখনো মাইগ্রেট হয়নি।</div>';
   const shares = S.investments.filter(x=>!/shanta/i.test(x.name||''));
   $('#bracCard').innerHTML = shares.length ? shares.map(s=>'<div class="pill"><span>'+esc(s.name)+' ('+fmt(s.shares)+'টি)</span><b>'+fmt(Number(s.shares||0)*Number(s.current_price||0))+'</b></div>').join('')+'<div class="note">Investor Code ODS2066, Gulshan branch</div>' : '<div class="empty">শেয়ার ডেটা এখনো মাইগ্রেট হয়নি।</div>';
-  $('#holdingsTable').innerHTML = S.investments.length ? '<table><tr><th>Investment</th><th class="num">Qty</th><th class="num">Avg Cost</th><th class="num">Total Cost</th><th class="num">Price/NAV</th><th class="num">Value</th><th class="num">Gain/Loss</th></tr>'
+  $('#holdingsTable').innerHTML = S.investments.length ? '<div class="table-wrap"><table class="table-wide"><tr><th>Investment</th><th class="num">Qty</th><th class="num">Avg Cost</th><th class="num">Total Cost</th><th class="num">Price/NAV</th><th class="num">Value</th><th class="num">Gain/Loss</th></tr>'
     + S.investments.map(s=>{ const cost=round2(Number(s.shares||0)*Number(s.avg_cost||0)), val=round2(Number(s.shares||0)*Number(s.current_price||0)); return '<tr><td>'+esc(s.name)+'</td><td class="num">'+fmt(s.shares)+'</td><td class="num">'+fmt(s.avg_cost)+'</td><td class="num">'+fmt(cost)+'</td><td class="num">'+fmt(s.current_price)+'</td><td class="num">'+fmt(val)+'</td><td class="num">'+fmt(val-cost)+'</td></tr>'; }).join('')
-    + '<tr><td><b>Total active</b></td><td></td><td></td><td class="num"><b>'+fmt(C.invCost)+'</b></td><td></td><td class="num"><b>'+fmt(C.invVal)+'</b></td><td class="num"><b>'+fmt(gain)+'</b></td></tr></table>'
+    + '<tr><td><b>Total active</b></td><td></td><td></td><td class="num"><b>'+fmt(C.invCost)+'</b></td><td></td><td class="num"><b>'+fmt(C.invVal)+'</b></td><td class="num"><b>'+fmt(gain)+'</b></td></tr></table></div>'
     : '<div class="empty">হোল্ডিং ডেটা এখনো মাইগ্রেট হয়নি।</div>';
   $('#portfolioTrend').innerHTML = '<div class="empty">পোর্টফোলিও ট্রেন্ড Phase 3-এ আসবে (Price History মাইগ্রেশনের পর)।</div>';
   const sipDay = Number(settingsGet('sip_day','15'))||15, sipAmt = Number(settingsGet('sip_amount','2000'))||2000, sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
@@ -779,7 +773,7 @@ function openTodayModal(){
     +'<span class="daan-pill">আজকের খরচ<b>'+fmt(te)+'</b></span>'
     +'<span class="daan-pill">আজকের সঞ্চয়<b>'+fmt(round2(ti-te))+'</b></span>';
   const rows=[...inc.map(r=>({...r,_t:'Income'})),...exp.map(r=>({...r,_t:'Expense'}))];
-  h += rows.length ? '<table><tr><th>Category</th><th>Details</th><th class="num">Amount</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.category)+'</td><td>'+esc(r.details||'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td></tr>').join('')+'</table>' : '<div class="empty">আজ কোনো transaction নাই।</div>';
+  h += rows.length ? '<div class="table-wrap"><table><tr><th>Category</th><th>Details</th><th class="num">Amount</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.category)+'</td><td>'+esc(r.details||'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td></tr>').join('')+'</table></div>' : '<div class="empty">আজ কোনো transaction নাই।</div>';
   openModal(h);
 }
 
@@ -950,7 +944,11 @@ function openProfile(){
     +'<label>Date of Birth</label><input id="pf_dob" type="date" value="'+esc(settingsGet('profile_dob',''))+'">'
     +'<label>Phone</label><input id="pf_phone" value="'+esc(settingsGet('profile_phone',''))+'">'
     +'<label>Email</label><input id="pf_email" value="'+esc(settingsGet('profile_email',''))+'">'
-    +'<button class="btn-primary" onclick="saveProfile()">সেভ করুন</button>');
+    +'<button class="btn-primary" onclick="saveProfile()">সেভ করুন</button>'
+    +'<h3 style="margin-top:22px">পাসওয়ার্ড বদলান</h3>'
+    +'<label>নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)</label><input id="pf_newpw" type="password" autocomplete="new-password" placeholder="নতুন পাসওয়ার্ড লিখুন">'
+    +'<div id="pwMsg" style="font-size:13px;color:var(--red);min-height:18px;margin-top:6px"></div>'
+    +'<button class="btn-ghost" style="width:100%;margin-top:8px" onclick="changePassword()">পাসওয়ার্ড বদলান</button>');
 }
 async function saveProfile(){
   const vals = { profile_name:$('#pf_name').value.trim(), profile_dob:$('#pf_dob').value, profile_phone:$('#pf_phone').value.trim(), profile_email:$('#pf_email').value.trim() };
@@ -959,10 +957,21 @@ async function saveProfile(){
   }
   toast('Profile save hoye geche.'); closeModal(); await loadAll();
 }
+async function changePassword(){
+  const pw = $('#pf_newpw').value.trim();
+  const msg = $('#pwMsg');
+  if(!pw || pw.length < 6){ msg.style.color='var(--red)'; msg.textContent='পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'; return; }
+  msg.style.color='var(--muted)'; msg.textContent='বদলানো হচ্ছে...';
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if(error){ msg.style.color='var(--red)'; msg.textContent='হয়নি: '+error.message; return; }
+  msg.style.color='var(--green)'; msg.textContent='পাসওয়ার্ড বদলে গেছে।';
+  $('#pf_newpw').value='';
+  toast('পাসওয়ার্ড বদলে গেছে।');
+}
 
 /* ================= tabs / wiring ================= */
 function switchTab(name){
-  $$('.tabs button, .bottomnav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  $$('.bottomnav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
   ['overview','invest','market'].forEach(t=>$('#tab-'+t).classList.toggle('hidden', t!==name));
   if(name==='overview') $('#entryCard').classList.remove('hidden'); else $('#entryCard').classList.add('hidden');
   window.scrollTo({top:0});
@@ -980,7 +989,7 @@ function init(){
   $('#mProfile').onclick = ()=>{ openProfile(); };
   $('#mBudget').onclick = ()=>{ openBudgetSettings(); };
   $('#mLogout').onclick = ()=>{ doLogout(); };
-  $$('.tabs button, .bottomnav button').forEach(b=>{ b.onclick=()=>switchTab(b.dataset.tab); });
+  $$('.bottomnav button').forEach(b=>{ b.onclick=()=>switchTab(b.dataset.tab); });
   $$('#entryTabs button').forEach(b=>{ b.onclick=()=>{ entryType=b.dataset.form; $$('#entryTabs button').forEach(x=>x.classList.toggle('active', x===b)); renderEntryForm(); }; });
   $('#entryForm').addEventListener('submit', submitEntry);
   sb.auth.getSession().then(({data})=>{
