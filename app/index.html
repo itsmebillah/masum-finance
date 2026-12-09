@@ -44,7 +44,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:14p
 .login-card button:disabled{opacity:.6}
 #loginErr{color:var(--red);font-size:13px;font-weight:700;min-height:18px;margin-top:10px;text-align:center}
 /* ---------- header ---------- */
-header{background:linear-gradient(120deg, var(--navy) 0%, var(--navy2) 55%, #0b4f5c 100%);color:#fff;padding:22px 28px 18px}
+header{background:linear-gradient(120deg, var(--navy) 0%, var(--navy2) 55%, #0b4f5c 100%);color:#fff;padding:22px 16px 18px 28px}
 .head-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;max-width:1240px;margin:0 auto}
 .head-row h1{font-size:28px;letter-spacing:.3px;font-weight:700;flex:1}
 .head-row h1 span{color:var(--amber)}
@@ -52,7 +52,7 @@ header{background:linear-gradient(120deg, var(--navy) 0%, var(--navy2) 55%, #0b4
 .head-sub .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;animation:pulse 1.6s infinite;vertical-align:middle}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
 .head-sub .live-txt{color:#4ade80;font-weight:800}
-.head-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.head-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-left:auto}
 .head-controls label{font-size:13px;color:#b9c9d8;margin:0}
 header select{width:auto;font-size:14px;padding:9px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;outline:none;cursor:pointer}
 header select option{color:#1c2733}
@@ -202,7 +202,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
   .grid2, .grid2e{grid-template-columns:1fr}
   h1{font-size:23px}
   .head-row h1{font-size:23px}
-  header{padding:18px 16px 14px}
+  header{padding:18px 8px 14px 16px}
   .kpi{padding:14px}
   .kpi .k-value{font-size:24px}
   .modal-bg{padding:16px 10px}
@@ -211,9 +211,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
   body.has-ticker .sheet{margin-bottom:97px}
   .banner{flex-direction:column;align-items:flex-start;gap:10px}
   .tabs{display:none}
-  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:#fff;border-top:1px solid var(--line);box-shadow:0 -2px 12px rgba(15,42,67,.12);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-top:1px solid rgba(255,255,255,.65);box-shadow:0 -4px 24px rgba(15,42,67,.14);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
   .bottomnav button{flex:1;font-size:13px;font-weight:700;padding:11px 4px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer}
-  .bottomnav button.active{background:#e3f5ec;color:#157347;border-color:#bfe6cf}
+  .bottomnav button.active{background:rgba(227,245,236,.92);color:#157347;border-color:#bfe6cf}
   body.has-ticker #ticker{bottom:57px}
   .wrap{padding-bottom:110px}
   body.has-ticker .wrap{padding-bottom:150px}
