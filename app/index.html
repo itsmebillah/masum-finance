@@ -99,6 +99,10 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
 .entry-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
 .entry-tabs button{padding:9px 14px;border-radius:20px;border:1px solid var(--border);background:#fff;font-size:14px;font-weight:600}
 .entry-tabs button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.fab{position:fixed;right:16px;bottom:100px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--gold);color:#231a02;font-size:32px;font-weight:800;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.fab:active{transform:scale(.94)}
+.pick-btn{display:block;width:100%;text-align:left;padding:13px 14px;margin-top:10px;border:1px solid var(--border);border-radius:12px;background:#fff;font-size:16px;font-weight:700}
+.pick-btn:active{background:#f4f6f9}
 .check-row{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px}
 .check-row input{width:auto}
 .btn-primary{width:100%;padding:13px;border:0;border-radius:12px;background:var(--teal);color:#fff;font-size:16px;font-weight:700;margin-top:16px}
@@ -177,11 +181,10 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
 </header>
 
 <div class="wrap">
-  <div id="specialBanner"></div>
-  <div id="guideBanner"></div>
-
   <!-- ===== OVERVIEW ===== -->
   <div id="tab-overview">
+    <div id="specialBanner"></div>
+    <div id="guideBanner"></div>
     <div class="kpis" id="budgetKpis"></div>
     <div class="kpis six" id="monthKpis"></div>
     <div class="kpis four" id="allTimeKpis"></div>
@@ -224,19 +227,6 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
     </div>
   </div>
 
-  <!-- ===== ENTRY FORMS (always visible, under Overview) ===== -->
-  <div class="card" id="entryCard">
-    <h2>নতুন এন্ট্রি দিন</h2>
-    <div class="entry-tabs" id="entryTabs">
-      <button data-form="expense" class="active">খরচ</button>
-      <button data-form="income">আয়</button>
-      <button data-form="transfer">ট্রান্সফার</button>
-      <button data-form="loan">লোন</button>
-      <button data-form="daan">দান</button>
-    </div>
-    <form id="entryForm" novalidate></form>
-  </div>
-
   <!-- ===== INVEST ===== -->
   <div id="tab-invest" class="hidden">
     <div class="kpis four" id="investKpis"></div>
@@ -272,6 +262,7 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
   <button data-tab="invest">বিনিয়োগ ও লোন</button>
   <button data-tab="market">বাজার বিশ্লেষণ</button>
 </nav>
+<button id="fabAdd" class="fab" title="নতুন এন্ট্রি">+</button>
 
 <div id="modalRoot"></div>
 <div id="toastRoot"></div>
@@ -377,10 +368,6 @@ async function loadAll(){
   S.settings={}; settingsRows.forEach(r => S.settings[r.key]=r.value);
   buildMonths();
   renderAll();
-  // Re-render the entry form now that accounts/categories are loaded. Without
-  // this the form keeps its first render (empty account selects, from init()
-  // before login) and a save could go through with no source selected.
-  renderEntryForm();
 }
 function buildMonths(){
   const keys = new Set();
@@ -786,7 +773,31 @@ function opt(list, sel){ return list.map(v=>'<option value="'+esc(v)+'"'+(v===se
 // user MUST actively choose a source. No pre-selected default.
 function optSrc(list){ return '<option value="">সোর্স বাছুন...</option>'+opt(list); }
 function acctExists(name){ return S.accounts.some(a=>a.name===name); }
+function entryTabsHtml(){
+  const types=[['expense','খরচ'],['income','আয়'],['transfer','ট্রান্সফার'],['loan','লোন'],['daan','দান']];
+  return '<div class="entry-tabs" id="entryTabs">'+types.map(([v,l])=>'<button data-form="'+v+'"'+(v===entryType?' class="active"':'')+'>'+l+'</button>').join('')+'</div>';
+}
+function openEntryMenu(){
+  openModal('<h2>নতুন এন্ট্রি দিন</h2>'
+    +'<button class="pick-btn" onclick="openEntryForm(\'expense\')">খরচ</button>'
+    +'<button class="pick-btn" onclick="openEntryForm(\'income\')">আয়</button>'
+    +'<button class="pick-btn" onclick="openEntryForm(\'transfer\')">ট্রান্সফার</button>'
+    +'<button class="pick-btn" onclick="openEntryForm(\'loan\')">লোন</button>'
+    +'<button class="pick-btn" onclick="openEntryForm(\'daan\')">দান</button>');
+}
+function openEntryForm(type){
+  entryType = type;
+  openModal('<h2>নতুন এন্ট্রি দিন</h2>'+entryTabsHtml()+'<form id="entryForm" novalidate></form>');
+  bindEntryModal();
+  renderEntryForm();
+}
+function bindEntryModal(){
+  $$('#entryTabs button').forEach(b=>{ b.onclick=()=>{ entryType=b.dataset.form; $$('#entryTabs button').forEach(x=>x.classList.toggle('active', x===b)); renderEntryForm(); }; });
+  $('#entryForm').addEventListener('submit', submitEntry);
+}
 function renderEntryForm(){
+  const form = $('#entryForm');
+  if(!form) return;
   const today = dstr(todayDhaka());
   let h='';
   if(entryType==='expense'){
@@ -829,7 +840,7 @@ function renderEntryForm(){
       +'<label>নোট</label><input id="f_note">';
   }
   h += '<button class="btn-primary" type="submit">এন্ট্রি সেভ করুন</button>';
-  $('#entryForm').innerHTML = h;
+  form.innerHTML = h;
 }
 async function updateAccount(name, delta){
   const a = S.accounts.find(x=>x.name===name);
@@ -893,8 +904,8 @@ async function submitEntry(e){
       await updateAccount('City Bank', delta);
     }
     toast('এন্ট্রি হয়েছে।');
+    closeModal();
     await loadAll();
-    renderEntryForm();
   }catch(err){ toast('হয়নি: '+err.message); }
   btn.disabled=false;
 }
@@ -973,7 +984,6 @@ async function changePassword(){
 function switchTab(name){
   $$('.bottomnav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
   ['overview','invest','market'].forEach(t=>$('#tab-'+t).classList.toggle('hidden', t!==name));
-  if(name==='overview') $('#entryCard').classList.remove('hidden'); else $('#entryCard').classList.add('hidden');
   window.scrollTo({top:0});
 }
 function init(){
@@ -990,13 +1000,11 @@ function init(){
   $('#mBudget').onclick = ()=>{ openBudgetSettings(); };
   $('#mLogout').onclick = ()=>{ doLogout(); };
   $$('.bottomnav button').forEach(b=>{ b.onclick=()=>switchTab(b.dataset.tab); });
-  $$('#entryTabs button').forEach(b=>{ b.onclick=()=>{ entryType=b.dataset.form; $$('#entryTabs button').forEach(x=>x.classList.toggle('active', x===b)); renderEntryForm(); }; });
-  $('#entryForm').addEventListener('submit', submitEntry);
+  $('#fabAdd').onclick = ()=>openEntryMenu();
   sb.auth.getSession().then(({data})=>{
     if(data.session){ S.user=data.session.user; enterApp(); }
   });
   sb.auth.onAuthStateChange((_ev, session)=>{ if(session && !S.user){ S.user=session.user; enterApp(); } });
-  renderEntryForm();
 }
 init();
 </script>
