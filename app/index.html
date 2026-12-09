@@ -234,7 +234,7 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
       <button data-form="loan">লোন</button>
       <button data-form="daan">দান</button>
     </div>
-    <form id="entryForm"></form>
+    <form id="entryForm" novalidate></form>
   </div>
 
   <!-- ===== INVEST ===== -->
@@ -377,6 +377,10 @@ async function loadAll(){
   S.settings={}; settingsRows.forEach(r => S.settings[r.key]=r.value);
   buildMonths();
   renderAll();
+  // Re-render the entry form now that accounts/categories are loaded. Without
+  // this the form keeps its first render (empty account selects, from init()
+  // before login) and a save could go through with no source selected.
+  renderEntryForm();
 }
 function buildMonths(){
   const keys = new Set();
@@ -778,6 +782,10 @@ let entryType='expense';
 const ACCT_NAMES = ()=> S.accounts.map(a=>a.name);
 const EXP_CATS = ()=> S.categories.filter(c=>c.kind!=='income').map(c=>c.name);
 function opt(list, sel){ return list.map(v=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(v)+'</option>').join(''); }
+// Source (account) select: always starts with an empty "pick one" option so the
+// user MUST actively choose a source. No pre-selected default.
+function optSrc(list){ return '<option value="">সোর্স বাছুন...</option>'+opt(list); }
+function acctExists(name){ return S.accounts.some(a=>a.name===name); }
 function renderEntryForm(){
   const today = dstr(todayDhaka());
   let h='';
@@ -787,7 +795,7 @@ function renderEntryForm(){
       +'<label>বিবরণ</label><input id="f_details" placeholder="যেমন: lunch - bonruti">'
       +'<label>টাকা</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
       +'<label>পেমেন্ট মাধ্যম</label><select id="f_method">'+opt(['cash','Brac','Nagad','DBBL','bKash','City Bank','netBanking'],'cash')+'</select>'
-      +'<label>অ্যাকাউন্ট (ব্যালেন্স থেকে কাটবে)</label><select id="f_account">'+opt(ACCT_NAMES(),'Cash')+'</select>'
+      +'<label>সোর্স (অ্যাকাউন্ট) (ব্যালেন্স থেকে কাটবে) *</label><select id="f_account" required>'+optSrc(ACCT_NAMES())+'</select>'
       +'<label class="check-row"><input type="checkbox" id="f_onetime"> One-time খরচ (বাজেট/গতির হিসাবে ধরবে না)</label>'
       +'<label>ডকুমেন্ট লিংক (যদি থাকে)</label><input id="f_doc" placeholder="https://...">';
   } else if(entryType==='income'){
@@ -796,11 +804,11 @@ function renderEntryForm(){
       +'<label>ক্যাটাগরি</label><input id="f_category" list="incCats" value="Salary" placeholder="Salary / Dividend / Refund"><datalist id="incCats">'+cats.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'
       +'<label>বিবরণ</label><input id="f_details" placeholder="যেমন: PTCPI Salary for November-2026">'
       +'<label>টাকা</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
-      +'<label>অ্যাকাউন্ট (ব্যালেন্সে যোগ হবে)</label><select id="f_account">'+opt(ACCT_NAMES(),'DBBL')+'</select>';
+      +'<label>সোর্স (অ্যাকাউন্ট) (ব্যালেন্সে যোগ হবে) *</label><select id="f_account" required>'+optSrc(ACCT_NAMES())+'</select>';
   } else if(entryType==='transfer'){
     h = '<label>তারিখ</label><input type="date" id="f_date" value="'+today+'">'
-      +'<label>কোন অ্যাকাউন্ট থেকে</label><select id="f_from">'+opt(ACCT_NAMES(),'Brac')+'</select>'
-      +'<label>কোন অ্যাকাউন্টে</label><select id="f_to">'+opt(ACCT_NAMES(),'Cash')+'</select>'
+      +'<label>কোন অ্যাকাউন্ট থেকে *</label><select id="f_from" required>'+optSrc(ACCT_NAMES())+'</select>'
+      +'<label>কোন অ্যাকাউন্টে *</label><select id="f_to" required>'+optSrc(ACCT_NAMES())+'</select>'
       +'<label>টাকা</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
       +'<label>নোট</label><input id="f_details" placeholder="যেমন: Brac to Cash">';
   } else if(entryType==='loan'){
@@ -809,12 +817,13 @@ function renderEntryForm(){
       +'<label>ধরন</label><select id="f_type"><option value="Lent">ধার দিলাম (Lent)</option><option value="Received Back">ফেরত পেলাম (Received Back)</option><option value="Borrowed">ধার নিলাম (Borrowed)</option><option value="Repayment">ফেরত দিলাম (Repayment)</option></select>'
       +'<label>ব্যক্তি</label><input id="f_person" list="loanPeople" placeholder="নাম লিখুন"><datalist id="loanPeople">'+people.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'
       +'<label>টাকা</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
-      +'<label>অ্যাকাউন্ট</label><select id="f_account">'+opt(ACCT_NAMES(),'Cash')+'</select>'
+      +'<label>সোর্স (অ্যাকাউন্ট) *</label><select id="f_account" required>'+optSrc(ACCT_NAMES())+'</select>'
       +'<label>নোট</label><input id="f_details">'
       +'<label>ডকুমেন্ট লিংক (যদি থাকে)</label><input id="f_doc" placeholder="https://...">';
   } else if(entryType==='daan'){
     h = '<label>তারিখ</label><input type="date" id="f_date" value="'+today+'">'
       +'<label>ধরন</label><select id="f_type"><option value="deposit">জমা (Deposit)</option><option value="donation">দান (Donation)</option><option value="fee">চার্জ (Fee)</option></select>'
+      +'<label>সোর্স (অ্যাকাউন্ট)</label><select disabled><option>City Bank (দান ফান্ড)</option></select>'
       +'<label>টাকা</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
       +'<label>সেকশন</label><input id="f_details" placeholder="যেমন: As-Sunnah / Skill Development">'
       +'<label>নোট</label><input id="f_note">';
@@ -824,9 +833,11 @@ function renderEntryForm(){
 }
 async function updateAccount(name, delta){
   const a = S.accounts.find(x=>x.name===name);
-  if(!a) return;
+  if(!a) throw new Error('অ্যাকাউন্ট পাওয়া যায়নি: '+name);
   const nb = round2(Number(a.balance||0)+delta);
-  await sb.from('accounts').update({balance:nb, updated_at:new Date().toISOString()}).eq('id', a.id);
+  const { error } = await sb.from('accounts').update({balance:nb, updated_at:new Date().toISOString()}).eq('id', a.id);
+  if(error) throw error;
+  a.balance = nb;
 }
 async function submitEntry(e){
   e.preventDefault();
@@ -838,17 +849,23 @@ async function submitEntry(e){
     if(!date || !(amount>0)){ toast('তারিখ আর টাকা ঠিক করে দিন।'); btn.disabled=false; return; }
     if(entryType==='expense'){
       const category=$('#f_category').value, details=$('#f_details').value.trim(), method=$('#f_method').value, account=$('#f_account').value;
+      if(!account){ toast('সোর্স (অ্যাকাউন্ট) দিতে হবে।'); btn.disabled=false; return; }
+      if(!acctExists(account)){ toast('এই অ্যাকাউন্ট পাওয়া যায়নি।'); btn.disabled=false; return; }
       const one = $('#f_onetime').checked, doc=$('#f_doc').value.trim()||null;
       const { error } = await sb.from('expenses').insert({date, category, details, amount, payment_method:method, account, is_one_time:one, doc_url:doc});
       if(error) throw error;
       await updateAccount(account, -amount);
     } else if(entryType==='income'){
       const category=$('#f_category').value.trim(), details=$('#f_details').value.trim(), account=$('#f_account').value;
+      if(!account){ toast('সোর্স (অ্যাকাউন্ট) দিতে হবে।'); btn.disabled=false; return; }
+      if(!acctExists(account)){ toast('এই অ্যাকাউন্ট পাওয়া যায়নি।'); btn.disabled=false; return; }
       const { error } = await sb.from('income').insert({date, category, details, amount, account});
       if(error) throw error;
       await updateAccount(account, amount);
     } else if(entryType==='transfer'){
       const from=$('#f_from').value, to=$('#f_to').value, note=$('#f_details').value.trim();
+      if(!from || !to){ toast('কোন অ্যাকাউন্ট থেকে আর কোন অ্যাকাউন্টে, দুটোই দিতে হবে।'); btn.disabled=false; return; }
+      if(!acctExists(from) || !acctExists(to)){ toast('অ্যাকাউন্ট পাওয়া যায়নি।'); btn.disabled=false; return; }
       if(from===to){ toast('দুটো অ্যাকাউন্ট আলাদা হতে হবে।'); btn.disabled=false; return; }
       const { error } = await sb.from('transfers').insert({date, from_account:from, to_account:to, amount, note});
       if(error) throw error;
@@ -857,6 +874,8 @@ async function submitEntry(e){
     } else if(entryType==='loan'){
       const type=$('#f_type').value, person=$('#f_person').value.trim(), account=$('#f_account').value, note=$('#f_details').value.trim(), doc=$('#f_doc').value.trim()||null;
       if(!person){ toast('ব্যক্তির নাম দিন।'); btn.disabled=false; return; }
+      if(!account){ toast('সোর্স (অ্যাকাউন্ট) দিতে হবে।'); btn.disabled=false; return; }
+      if(!acctExists(account)){ toast('এই অ্যাকাউন্ট পাওয়া যায়নি।'); btn.disabled=false; return; }
       const { error } = await sb.from('loans').insert({date, type, person, amount, account, note, doc_url:doc});
       if(error) throw error;
       if(!S.loanPeople.some(p=>p.name===person)){
@@ -867,6 +886,7 @@ async function submitEntry(e){
       await updateAccount(account, delta);
     } else if(entryType==='daan'){
       const type=$('#f_type').value, section=$('#f_details').value.trim(), note=$('#f_note').value.trim();
+      if(!acctExists('City Bank')){ toast('City Bank অ্যাকাউন্ট পাওয়া যায়নি, তাই দান সেভ করা যাবে না।'); btn.disabled=false; return; }
       const { error } = await sb.from('daan_fund').insert({date, type, amount, section, note});
       if(error) throw error;
       const delta = type==='deposit' ? amount : -amount;
