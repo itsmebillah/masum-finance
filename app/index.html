@@ -158,13 +158,10 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
 .modal th, .modal td{padding:7px 5px}
 .modal .close{position:absolute;top:12px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#f7f9fb;font-size:17px;line-height:1;cursor:pointer;color:var(--muted)}
 .modal .close:hover{background:#eef1f5;color:var(--ink)}
-/* bottom sheet (FAB entry menu, stays at the bottom for thumb reach) */
-.sheet-bg{position:fixed;inset:0;background:rgba(15,42,67,.55);z-index:100;display:flex;align-items:flex-end;justify-content:center}
-.sheet{background:#fff;border-radius:20px 20px 0 0;width:100%;max-width:640px;padding:12px 20px 22px;box-shadow:0 -10px 40px rgba(0,0,0,.3);position:relative;animation:slideUp .18s ease}
-@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
-.sheet-handle{width:44px;height:5px;border-radius:99px;background:#dbe2ea;margin:2px auto 12px}
-.sheet h2{font-size:18px;text-align:center;margin-bottom:14px;padding-right:0}
-.sheet .close{position:absolute;top:12px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#f7f9fb;font-size:17px;line-height:1;cursor:pointer;color:var(--muted)}
+/* FAB + / - menu: two small glossy pills floating directly over the dimmed backdrop, no card behind them */
+.fabmenu-bg{position:fixed;inset:0;background:rgba(15,42,67,.55);z-index:100}
+.fabmenu{position:fixed;right:16px;bottom:172px;z-index:101;animation:fabPop .15s ease}
+@keyframes fabPop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
 /* FAB + / - menu: small glossy-glass pills, stacked vertically, right side (right thumb) */
 .pm-row{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
 .pm-btn{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;min-width:158px;padding:12px 20px;border-radius:999px;cursor:pointer;-webkit-backdrop-filter:blur(12px) saturate(1.5);backdrop-filter:blur(12px) saturate(1.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 8px 20px rgba(15,42,67,.16)}
@@ -209,13 +206,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
   .kpi .k-value{font-size:24px}
   .modal-bg{padding:16px 10px}
   .modal{padding:18px}
-  .sheet{margin-bottom:57px}
-  body.has-ticker .sheet{margin-bottom:97px}
   .banner{flex-direction:column;align-items:flex-start;gap:10px}
   .tabs{display:none}
   .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border-top:1px solid rgba(255,255,255,.65);box-shadow:0 -4px 24px rgba(15,42,67,.14);padding:8px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
   .bottomnav button{flex:1;font-size:13px;font-weight:700;padding:11px 4px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer}
-  .bottomnav button.active{background:rgba(227,245,236,.92);color:#157347;border-color:#bfe6cf}
+  .bottomnav button.active{background:transparent;color:var(--teal-d);border-color:transparent}
   body.has-ticker #ticker{bottom:57px}
   .wrap{padding-bottom:110px}
   body.has-ticker .wrap{padding-bottom:150px}
@@ -829,8 +824,11 @@ function renderTicker(C){
 function openModal(html){
   $('#modalRoot').innerHTML = '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><button class="close" onclick="closeModal()">✕</button>'+html+'</div></div>';
 }
-function openSheet(html){
-  $('#modalRoot').innerHTML = '<div class="sheet-bg" onclick="if(event.target===this)closeModal()"><div class="sheet">'+html+'</div></div>';
+function openFabMenu(){
+  $('#modalRoot').innerHTML = '<div class="fabmenu-bg" onclick="if(event.target===this)closeModal()"></div><div class="fabmenu"><div class="pm-row">'
+    +'<button class="pm-btn pm-in" onclick="openEntryForm(\'income\')"><span class="pm-sign">+</span><span class="pm-label">আয়</span></button>'
+    +'<button class="pm-btn pm-out" onclick="openEntryForm(\'expense\')"><span class="pm-sign">-</span><span class="pm-label">খরচ</span></button>'
+    +'</div></div>';
 }
 function closeModal(){ $('#modalRoot').innerHTML=''; }
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
@@ -968,11 +966,7 @@ async function uploadEntryImage(){
   return data.publicUrl;
 }
 function openEntryMenu(){
-  openSheet('<div class="sheet-handle"></div><button class="close" onclick="closeModal()">✕</button><h2>নতুন এন্ট্রি দিন</h2>'
-    +'<div class="pm-row">'
-    +'<button class="pm-btn pm-in" onclick="openEntryForm(\'income\')"><span class="pm-sign">+</span><span class="pm-label">আয়</span></button>'
-    +'<button class="pm-btn pm-out" onclick="openEntryForm(\'expense\')"><span class="pm-sign">-</span><span class="pm-label">খরচ</span></button>'
-    +'</div>');
+  openFabMenu();
 }
 function openEntryForm(type){
   entryType = type;
