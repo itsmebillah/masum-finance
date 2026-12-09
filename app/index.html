@@ -22,8 +22,8 @@
   --amber2:#f59e0b; --blue2:#1e88e5;
 }
 *{box-sizing:border-box}
-html, body{overflow-x:hidden;overscroll-behavior:none;overscroll-behavior-y:none}
-body{margin:0;font-family:'Segoe UI', system-ui, -apple-system, Arial, sans-serif;background:var(--bg);color:var(--ink)}
+html, body{overflow-x:hidden}
+body{margin:0;font-family:'Segoe UI', system-ui, -apple-system, Arial, sans-serif;background:var(--bg);color:var(--ink);overscroll-behavior-y:none}
 h1,h2,h3{margin:0}
 button{font-family:inherit;cursor:pointer}
 input,select,textarea{font-family:inherit;font-size:15px;padding:11px 12px;border:1.5px solid var(--line);border-radius:9px;width:100%;background:#fff;color:var(--ink)}
@@ -175,7 +175,7 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
 .pm-out .pm-sign{color:#c0392b}
 .pm-out .pm-label{color:#c0392b}
 /* ticker: Liquid Glass pill strip (same glass as nav pills + FAB) - fixed height + flex centring so the text can never spill above/below */
-#ticker{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:50;width:min(720px,calc(100% - 20px));height:32px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font-size:clamp(11px,3.2vw,13px);font-weight:700;line-height:1;color:#c0392b;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25),0 10px 26px rgba(15,42,67,.20)}
+#ticker{position:fixed;left:10px;bottom:0;z-index:50;width:min(720px,calc(100% - 92px));height:32px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font-size:clamp(11px,3.2vw,13px);font-weight:700;line-height:1;color:#c0392b;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25),0 10px 26px rgba(15,42,67,.20)}
 #ticker.amber{color:#b7791f}
 #tickerText{flex:none;display:inline-block;padding-left:100%;line-height:1;white-space:nowrap;will-change:transform;animation:tick 22s linear infinite}
 @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-100%)}}
@@ -215,7 +215,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
   .bottomnav button{flex:1;font-size:13px;font-weight:700;padding:11px 4px;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25),0 10px 26px rgba(15,42,67,.20);color:var(--muted);cursor:pointer;text-shadow:0 1px 0 rgba(255,255,255,.6)}
   .bottomnav button.active{background:linear-gradient(180deg,rgba(14,124,134,.20),rgba(14,124,134,.10));color:var(--teal-d);font-weight:800;text-shadow:0 1px 0 rgba(255,255,255,.7)}
   .bottomnav button:active{transform:scale(.97)}
-  body.has-ticker #ticker{bottom:calc(83px + env(safe-area-inset-bottom))}
+  body.has-ticker #ticker{bottom:calc(80px + env(safe-area-inset-bottom))}
   .wrap{padding-bottom:110px}
   body.has-ticker .wrap{padding-bottom:150px}
   footer{padding-bottom:70px}
@@ -874,15 +874,37 @@ function renderMarket(C){
     return '<div class="pill"><span>'+esc(sym)+' · '+fmt(x.current_price)+' ('+fmt(x.shares)+' shares)</span><b>'+(gpct>=0?'+':'')+gpct+'%</b></div><div class="note">Value '+fmt(val)+' · Cost '+fmt(cost)+' · '+esc(verdict)+halalTag+(reason?' · '+esc(reason):'')+'</div>';
   }).join('') : '<div class="empty">No share holdings.</div>';
 }
+function shortDate(ds){
+  const d=new Date(String(ds||'')+'T00:00:00');
+  if(isNaN(d)) return String(ds||'');
+  const mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+  return d.getDate()+' '+mon+(d.getFullYear()!==todayDhaka().getFullYear()?' '+d.getFullYear():'');
+}
 function renderTicker(C){
   const msgs=[];
   if(C.daysCover<7) msgs.push("Only "+C.daysCover+" days of daan money left! 20 taka goes to As Sunnah every day. Remember to send this month's "+fmt(C.daanMonthly)+" taka to City Bank.");
   if(C.budgetRemaining<0) msgs.push('Budget over by '+fmt(Math.abs(C.budgetRemaining))+' this month.');
+  // Every upcoming item from the data, nearest first. An item drops off
+  // once its date has passed. Nothing is hardcoded to two shares.
+  const today = dstr(todayDhaka());
+  const t = todayDhaka();
+  const up=[];
+  // SIP: monthly on sip_day, if nothing was invested yet this month.
   const sipDay = Number(settingsGet('sip_day','15'))||15;
-  const sipIn = sipDay - todayDhaka().getDate();
-  if(sipIn>=0&&sipIn<=3) msgs.push('SIP date is coming: '+sipDay+'th, '+fmt(Number(settingsGet('sip_amount','2000'))||2000)+' taka will go to '+settingsGet('sip_fund','Shanta Amanah Shariah Fund')+'.');
-  C.upcomingDivs.forEach(d=>{ const dd=Math.round((new Date(d.payment_date)-new Date(dstr(todayDhaka())))/86400000); if(dd>=0&&dd<=7) msgs.push('Dividend coming: '+d.company+' '+fmt(d.amount)+' on '+d.payment_date+'.'); });
-  if(C.upcomingDivs.length) msgs.push('Coming up: '+C.upcomingDivs.map(d=>d.company+' '+fmt(d.amount)).join(' • '));
+  const sipAmt = Number(settingsGet('sip_amount','2000'))||2000;
+  const sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
+  const paidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===today.slice(0,7));
+  if(!paidThisMonth){
+    let sd = new Date(t.getFullYear(), t.getMonth(), sipDay);
+    if(dstr(sd)<today) sd = new Date(t.getFullYear(), t.getMonth()+1, sipDay);
+    up.push({date:dstr(sd), text:'SIP '+fmt(sipAmt)+' to '+sipFund+' on '+shortDate(dstr(sd))});
+  }
+  // Dividends not yet received (LHB is already received, so it is excluded).
+  C.upcomingDivs.forEach(d=>{ if(d.payment_date&&d.payment_date>=today) up.push({date:d.payment_date, text:d.company+' dividend '+fmt(d.amount)+' on '+shortDate(d.payment_date)}); });
+  // Special days.
+  (S.specialDays||[]).forEach(s=>{ if(s.date&&s.date>=today) up.push({date:s.date, text:(s.title||s.type||'Special day')+' on '+shortDate(s.date)}); });
+  up.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  if(up.length) msgs.push('Coming up: '+up.map(x=>x.text).join(' • '));
   const el=$('#ticker');
   document.body.classList.toggle('has-ticker', msgs.length>0);
   if(!msgs.length){ el.classList.add('hidden'); return; }
