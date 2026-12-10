@@ -1,10 +1,41 @@
 -- Transactional Entry RPCs for Masum's Personal Finance
 -- Each function runs inside a single Postgres transaction: if validation or
 -- balance adjustment fails anywhere, the entire insert is rolled back.
--- Assumes public.adjust_account_balance(p_account_name text, p_delta numeric)
--- already exists. Returns JSONB { "id": <uuid>, "new_balance": <numeric>, ... }
+-- Returns JSONB { "id": <uuid>, "new_balance": <numeric>, ... }
 -- so both the Edge Function and the frontend can read the inserted row ID and
 -- updated account balance(s) in one round-trip.
+
+-- ================= 0. adjust_account_balance =================
+-- Claude Round 4 (11 Dec 2026): this helper was created outside this file,
+-- so it never got SET search_path or the revoke/grant treatment. Anon could
+-- call it directly (its own email/role check was the only gate). Now it is
+-- defined here with the same guard and permissions as the other RPCs.
+create or replace function public.adjust_account_balance(
+  p_account_name text,
+  p_delta numeric
+)
+returns numeric
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_bal numeric;
+begin
+  -- Same auth guard as the add_* RPCs: service_role (Edge Function) or admin only.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  update public.accounts
+  set balance = round((balance + p_delta)::numeric, 2),
+    updated_at = now()
+  where name = p_account_name
+  returning balance into new_bal;
+  if not found then raise exception 'Account not found: %', p_account_name; end if;
+  return new_bal;
+end;
+$$;
 
 -- ================= 1. add_expense =================
 create or replace function public.add_expense(
@@ -438,12 +469,14 @@ revoke all on function public.add_income(date, text, text, numeric, text, text, 
 revoke all on function public.add_transfer(date, text, text, numeric, text) from public, anon;
 revoke all on function public.add_loan(date, text, text, numeric, text, text, text) from public, anon;
 revoke all on function public.add_daan(date, text, numeric, text, text, text) from public, anon;
+revoke all on function public.adjust_account_balance(text, numeric) from public, anon;
 
 grant execute on function public.add_expense(date, text, text, numeric, text, text, boolean, text) to authenticated;
 grant execute on function public.add_income(date, text, text, numeric, text, text, text) to authenticated;
 grant execute on function public.add_transfer(date, text, text, numeric, text) to authenticated;
 grant execute on function public.add_loan(date, text, text, numeric, text, text, text) to authenticated;
 grant execute on function public.add_daan(date, text, numeric, text, text, text) to authenticated;
+grant execute on function public.adjust_account_balance(text, numeric) to authenticated;
 
 -- ================= B12 / F05 (Claude + GPT, 11 Dec 2026): API idempotency =================
 -- Stores each completed AI-API request so a retry with the same request_id
