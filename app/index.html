@@ -954,7 +954,7 @@ function renderInvestTab(C){
   $('#loanSumKpis').innerHTML =
     kpiCard('owed','I Receive',fmt(C.owedTotal),'Others owe me',true,'c-green v-green') +
     kpiCard('owe','I Owe',fmt(C.oweTotal),'I owe others',true,'c-red v-red') +
-    kpiCard('loanNet','Net',(net>=0?'+ ':'- ')+fmt(Math.abs(net)),net>=0?'Overall I will receive':'Overall I will pay',true,net>=0?'c-green v-green':'c-red v-red');
+    kpiCard('loanNet','Net',fmt(Math.abs(net)),net>=0?'Overall I will receive':'Overall I will pay',true,net>=0?'c-green v-green':'c-red v-red');
   $('#investKpis').innerHTML =
     kpiCard('invcost','Investment Cost',fmt(C.invCost),'Shanta SIP + BRAC EPL shares',true,'c-navy') +
     kpiCard('invval2','Current Value',fmt(C.invVal),'',true,'c-teal') +
