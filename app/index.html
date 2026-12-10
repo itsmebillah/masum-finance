@@ -1449,16 +1449,11 @@ function renderEntryForm(){
   h += '<button class="btn-primary" type="submit">Save Entry</button>';
   form.innerHTML = h;
 }
-async function updateAccount(name, delta){
-  const a = S.accounts.find(x=>x.name===name);
-  if(!a) throw new Error('Account not found: '+name);
-  // Atomic server-side increment (Gemini audit 1.1): the old read-modify-write
-  // (read a.balance from stale local state, compute, PATCH) could overwrite a
-  // newer database balance and lose an update (caused a real 40 BDT Cash error).
-  // The RPC updates balance = balance + delta in one atomic statement.
-  const { data, error } = await sb.rpc('adjust_account_balance', { p_account_name: name, p_delta: round2(delta) });
-  if(error) throw error;
-  a.balance = round2(Number(data)||0);
+function syncLocalAccountBalance(name, newBalance){
+  const a = S.accounts.find(x => x.name === name);
+  if(a && newBalance != null){
+    a.balance = round2(newBalance);
+  }
 }
 async function submitEntry(e){
   e.preventDefault();
@@ -1466,67 +1461,127 @@ async function submitEntry(e){
   btn.disabled = true;
   try{
     const date = $('#f_date').value;
-    // Gemini audit 2.6: round the amount to 2 decimals up front.
     const amount = round2(Number($('#f_amount').value));
-    if(!date || !(amount>0)){ toast('Please check the date and amount.'); btn.disabled=false; return; }
+    if(!date || !(amount > 0)){ toast('Please check the date and amount.'); btn.disabled = false; return; }
+
     let imgUrl = null;
     if(entryImage){
       try{ imgUrl = await uploadEntryImage(); }
-      catch(err){ toast('Photo upload failed: '+err.message+'. Entry is saving without a photo.'); }
+      catch(err){ toast('Photo upload failed: ' + err.message + '. Entry is saving without a photo.'); }
     }
-    if(entryType==='expense'){
-      const category=$('#f_category').value, details=$('#f_details').value.trim(), method=$('#f_method').value, account=$('#f_account').value;
-      if(!account){ toast('Please choose a source (account).'); btn.disabled=false; return; }
-      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled=false; return; }
-      const one = $('#f_onetime').checked, doc=imgUrl||($('#f_doc').value.trim()||null);
-      const { error } = await sb.from('expenses').insert({date, category, details, amount, payment_method:method, account, is_one_time:one, doc_url:doc});
+
+    if(entryType === 'expense'){
+      const category = $('#f_category').value;
+      const details = $('#f_details').value.trim();
+      const method = $('#f_method').value;
+      const account = $('#f_account').value;
+      if(!account){ toast('Please choose a source (account).'); btn.disabled = false; return; }
+      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled = false; return; }
+      const one = $('#f_onetime').checked;
+      const doc = imgUrl || ($('#f_doc').value.trim() || null);
+
+      const { data, error } = await sb.rpc('add_expense', {
+        p_date: date,
+        p_category: category,
+        p_details: details,
+        p_amount: amount,
+        p_payment_method: method,
+        p_account: account,
+        p_is_one_time: one,
+        p_doc_url: doc
+      });
       if(error) throw error;
-      await updateAccount(account, -amount);
-    } else if(entryType==='income'){
-      const category=$('#f_category').value.trim(), details=$('#f_details').value.trim(), account=$('#f_account').value;
-      if(!account){ toast('Please choose a source (account).'); btn.disabled=false; return; }
-      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled=false; return; }
-      const { error } = await sb.from('income').insert({date, category, details, amount, account, note: imgUrl});
+      if(data) syncLocalAccountBalance(account, data.new_balance);
+
+    } else if(entryType === 'income'){
+      const category = $('#f_category').value.trim();
+      const details = $('#f_details').value.trim();
+      const account = $('#f_account').value;
+      if(!account){ toast('Please choose a source (account).'); btn.disabled = false; return; }
+      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_income', {
+        p_date: date,
+        p_category: category,
+        p_details: details,
+        p_amount: amount,
+        p_payment_method: '',
+        p_account: account,
+        p_note: imgUrl || ''
+      });
       if(error) throw error;
-      await updateAccount(account, amount);
-    } else if(entryType==='transfer'){
-      const from=$('#f_from').value, to=$('#f_to').value, note0=$('#f_details').value.trim();
-      const note = imgUrl ? (note0 ? note0+' '+imgUrl : imgUrl) : note0;
-      if(!from || !to){ toast('Please choose both the from and to accounts.'); btn.disabled=false; return; }
-      if(!acctExists(from) || !acctExists(to)){ toast('Account not found.'); btn.disabled=false; return; }
-      if(from===to){ toast('The two accounts must be different.'); btn.disabled=false; return; }
-      const { error } = await sb.from('transfers').insert({date, from_account:from, to_account:to, amount, note});
+      if(data) syncLocalAccountBalance(account, data.new_balance);
+
+    } else if(entryType === 'transfer'){
+      const from = $('#f_from').value;
+      const to = $('#f_to').value;
+      const note0 = $('#f_details').value.trim();
+      const note = imgUrl ? (note0 ? note0 + ' ' + imgUrl : imgUrl) : note0;
+      if(!from || !to){ toast('Please choose both the from and to accounts.'); btn.disabled = false; return; }
+      if(!acctExists(from) || !acctExists(to)){ toast('Account not found.'); btn.disabled = false; return; }
+      if(from === to){ toast('The two accounts must be different.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_transfer', {
+        p_date: date,
+        p_from_account: from,
+        p_to_account: to,
+        p_amount: amount,
+        p_details: note
+      });
       if(error) throw error;
-      await updateAccount(from, -amount);
-      await updateAccount(to, amount);
-    } else if(entryType==='loan'){
-      const type=$('#f_type').value, person=$('#f_person').value.trim(), account=$('#f_account').value, note=$('#f_details').value.trim(), doc=imgUrl||($('#f_doc').value.trim()||null);
-      if(!person){ toast('Please enter the person\'s name.'); btn.disabled=false; return; }
-      if(!account){ toast('Please choose a source (account).'); btn.disabled=false; return; }
-      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled=false; return; }
-      const { error } = await sb.from('loans').insert({date, type, person, amount, account, note, doc_url:doc});
-      if(error) throw error;
-      if(!S.loanPeople.some(p=>String(p.name||'').trim().toLowerCase()===String(person||'').trim().toLowerCase())){
-        await sb.from('loan_people').insert({name:person, opening_owed_to_you:0, opening_you_owe:0});
+      if(data){
+        syncLocalAccountBalance(from, data.from_balance);
+        syncLocalAccountBalance(to, data.to_balance);
       }
-      const lt = String(type).toLowerCase();
-      const delta = (lt==='lent'||lt==='repayment') ? -amount : amount;
-      await updateAccount(account, delta);
-    } else if(entryType==='daan'){
-      const type=$('#f_type').value, section=$('#f_details').value.trim(), note0=$('#f_note').value.trim();
-      const note = imgUrl ? (note0 ? note0+' '+imgUrl : imgUrl) : note0;
-      if(!acctExists('City Bank')){ toast('City Bank account not found, so the donation cannot be saved.'); btn.disabled=false; return; }
-      const { error } = await sb.from('daan_fund').insert({date, type, amount, section, note});
+
+    } else if(entryType === 'loan'){
+      const type = $('#f_type').value;
+      const person = $('#f_person').value.trim();
+      const account = $('#f_account').value;
+      const note = $('#f_details').value.trim();
+      const doc = imgUrl || ($('#f_doc').value.trim() || null);
+      if(!person){ toast('Please enter the person\'s name.'); btn.disabled = false; return; }
+      if(!account){ toast('Please choose a source (account).'); btn.disabled = false; return; }
+      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_loan', {
+        p_date: date,
+        p_person: person,
+        p_type: type,
+        p_amount: amount,
+        p_account: account,
+        p_note: note,
+        p_doc_url: doc
+      });
       if(error) throw error;
-      const delta = type==='deposit' ? amount : -amount;
-      await updateAccount('City Bank', delta);
+      if(data) syncLocalAccountBalance(account, data.new_balance);
+
+    } else if(entryType === 'daan'){
+      const type = $('#f_type').value;
+      const section = $('#f_details').value.trim();
+      const note0 = $('#f_note').value.trim();
+      const note = imgUrl ? (note0 ? note0 + ' ' + imgUrl : imgUrl) : note0;
+      if(!acctExists('City Bank')){ toast('City Bank account not found, so the donation cannot be saved.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_daan', {
+        p_date: date,
+        p_type: type,
+        p_amount: amount,
+        p_section: section,
+        p_note: note
+      });
+      if(error) throw error;
+      if(data) syncLocalAccountBalance('City Bank', data.new_balance);
     }
+
     toast('Entry saved.');
     entryImage = null;
     closeModal();
     await loadAll();
-  }catch(err){ toast('Failed: '+err.message); }
-  btn.disabled=false;
+  }catch(err){
+    toast('Failed: ' + err.message);
+  }
+  btn.disabled = false;
 }
 
 /* ================= settings modals ================= */
@@ -1535,6 +1590,26 @@ function openBudgetSettings(){
     return '<div class="toggle-row"><span>'+esc(c.name)+'<br><span style="font-size:12px;color:var(--muted)">Budget: </span><input type="number" step="1" min="0" value="'+Number(c.monthly_budget||0)+'" data-budget="'+c.id+'" style="width:110px;display:inline-block;padding:6px 8px"></span><label class="switch" title="Turn on if this is a once-a-month expense"><input type="checkbox" data-fixed="'+c.id+'" '+(c.is_fixed?'checked':'')+'><span class="slider"></span></label></div>';
   }).join('');
   openModal('<h2>Budget Settings</h2><div class="note">If the switch is on, that category counts as a once-a-month expense: no pace warning, but it still counts in the budget. You can change the budget amount here.</div>'+rows+'<h3>Add a new category</h3><label>Name</label><input id="newCatName" placeholder="e.g. Gifts & Donations"><label>Monthly budget</label><input id="newCatBudget" type="number" min="0" value="0"><button class="btn-primary" onclick="saveBudgetSettings()">Save</button>');
+}
+// Salary & Daan (Masum, 10 Dec 2026): the monthly Daan is 5% of salary.
+// When the salary is changed here, the monthly Daan target updates automatically.
+function updateSalaryDaanPreview(){
+  const inp = $('#salaryInput');
+  const prev = $('#salaryDaanPreview');
+  if(!inp || !prev) return;
+  const sal = round2(Number(inp.value)||0);
+  prev.textContent = sal>0 ? 'Monthly Daan (5% of salary): '+fmt(round2(sal*0.05))+' Taka.' : 'Enter your monthly salary to see the Daan amount.';
+}
+async function saveSalary(){
+  const inp = $('#salaryInput');
+  const sal = round2(Number(inp && inp.value)||0);
+  if(!(sal>0)){ toast('Please enter a valid salary amount.'); return; }
+  const { error } = await sb.from('settings').upsert({key:'salary', value:String(sal)}, {onConflict:'key'});
+  if(error){ toast('Failed to save salary: '+error.message); return; }
+  S.settings['salary'] = String(sal);
+  toast('Salary saved. Monthly Daan is now '+fmt(round2(sal*0.05))+' Taka.');
+  closeModal();
+  await loadAll();
 }
 async function saveBudgetSettings(){
   // Gemini audit 2.3: snapshot the budget in effect NOW for every past month
@@ -1697,6 +1772,11 @@ function openSettings(){
     +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="downloadMonthReport()">Download monthly report (CSV) - '+esc(monthLabel(S.selectedMonth))+'</button>'
     +'<h3>Budget</h3>'
     +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="openBudgetSettings()">Budget Settings</button>'
+    +'<h3>Salary & Daan</h3>'
+    +'<label>Monthly salary (Taka)</label><input id="salaryInput" type="number" min="0" step="1" value="'+esc(String(Number(settingsGet('salary','28000'))||28000))+'" oninput="updateSalaryDaanPreview()">'
+    +'<div class="note" id="salaryDaanPreview"></div>'
+    +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="saveSalary()">Save salary</button>'
+    +'<div class="note">The monthly Daan is 5% of your salary. When you change the salary here, the monthly Daan target updates automatically.</div>'
     +'<h3>Data Backup</h3>'
     +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="exportAllData()">Export all data (JSON)</button>'
     +'<label>Restore from a backup file</label><input type="file" id="importFile" accept=".json,application/json" onchange="importBackupFile(this)">'
@@ -1706,6 +1786,7 @@ function openSettings(){
     +'<button class="btn-ghost" style="width:100%;margin-bottom:8px" onclick="doLogout()">Log Out</button>'
     +'<h3>About the App</h3>'
     +'<div class="note">Masum\'s Personal Finance • Version 1.0<br>Logged in as: '+esc(ADMIN_EMAIL)+'<br>Data is stored in Supabase and loads live.</div>');
+  updateSalaryDaanPreview();
 }
 function openNotes(){
   const q = ($('#noteSearch')?$('#noteSearch').value:'').toLowerCase();
