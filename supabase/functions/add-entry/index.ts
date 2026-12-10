@@ -78,11 +78,33 @@ async function rest(method, table, body, query = "") {
 }
 
 async function updateAccount(name, delta) {
-  const rows = await rest("GET", "accounts", null, "?name=eq." + encodeURIComponent(name) + "&select=id,balance");
-  if (!rows || !rows.length) throw new Error("Account not found: " + name);
-  const nb = round2(Number(rows[0].balance || 0) + delta);
-  await rest("PATCH", "accounts", { balance: nb, updated_at: new Date().toISOString() }, "?id=eq." + rows[0].id);
-  return nb;
+  // Atomic server-side increment (Gemini audit 1.1): the old GET-balance /
+  // compute / PATCH lost updates when two requests overlapped (caused a real
+  // 40 BDT Cash error). The RPC updates balance = balance + delta in one
+  // atomic statement and throws if the account does not exist.
+  const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/adjust_account_balance", {
+    method: "POST",
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: "Bearer " + SERVICE_KEY,
+      "Content-Type": "application/json",
+      Prefer: "return=representation",
+    },
+    body: JSON.stringify({ p_account_name: name, p_delta: round2(delta) }),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error("adjust_account_balance -> " + res.status + " " + text.slice(0, 200));
+  return text ? JSON.parse(text) : null;
+}
+
+async function accountExists(name) {
+  const rows = await rest("GET", "accounts", null, "?name=eq." + encodeURIComponent(name) + "&select=id");
+  return !!(rows && rows.length);
+}
+
+async function categoryExists(name) {
+  const rows = await rest("GET", "categories", null, "?name=eq." + encodeURIComponent(name) + "&select=id");
+  return !!(rows && rows.length);
 }
 
 Deno.serve(async (req) => {
@@ -100,7 +122,9 @@ Deno.serve(async (req) => {
     return json({ ok: false, error: "Invalid JSON body" }, 400);
   }
   const type = String(body.type || "").toLowerCase();
-  const amount = Number(body.amount);
+  // Gemini audit 2.6: round the amount to 2 decimals up front so the stored
+  // row and the balance delta can never disagree by a fraction of a paisa.
+  const amount = round2(Number(body.amount));
   const date = String(body.date || "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ ok: false, error: "date must be YYYY-MM-DD" }, 400);
   if (!(amount > 0)) return json({ ok: false, error: "amount must be > 0" }, 400);
@@ -110,6 +134,10 @@ Deno.serve(async (req) => {
     if (type === "expense") {
       if (!body.category) return json({ ok: false, error: "category is required" }, 400);
       if (!body.account) return json({ ok: false, error: "account is required" }, 400);
+      // Gemini audit 1.2/2.6: validate BEFORE inserting, so a bad account or
+      // category cannot leave an orphaned row with no balance update.
+      if (!(await accountExists(body.account))) return json({ ok: false, error: "account not found: " + body.account }, 400);
+      if (!(await categoryExists(body.category))) return json({ ok: false, error: "category not found: " + body.category }, 400);
       inserted = await rest("POST", "expenses", {
         date,
         category: body.category,
@@ -124,6 +152,8 @@ Deno.serve(async (req) => {
     } else if (type === "income") {
       if (!body.category) return json({ ok: false, error: "category is required" }, 400);
       if (!body.account) return json({ ok: false, error: "account is required" }, 400);
+      if (!(await accountExists(body.account))) return json({ ok: false, error: "account not found: " + body.account }, 400);
+      if (!(await categoryExists(body.category))) return json({ ok: false, error: "category not found: " + body.category }, 400);
       inserted = await rest("POST", "income", {
         date,
         category: body.category,
@@ -135,6 +165,11 @@ Deno.serve(async (req) => {
     } else if (type === "transfer") {
       if (!body.from_account || !body.to_account) return json({ ok: false, error: "from_account and to_account are required" }, 400);
       if (body.from_account === body.to_account) return json({ ok: false, error: "from and to accounts must differ" }, 400);
+      // Gemini audit 1.2: check BOTH accounts exist before inserting. The old
+      // code debited from_account and only then discovered a bad to_account,
+      // so the money vanished from from_account with no credit anywhere.
+      if (!(await accountExists(body.from_account))) return json({ ok: false, error: "from_account not found: " + body.from_account }, 400);
+      if (!(await accountExists(body.to_account))) return json({ ok: false, error: "to_account not found: " + body.to_account }, 400);
       inserted = await rest("POST", "transfers", {
         date,
         from_account: body.from_account,
@@ -150,6 +185,7 @@ Deno.serve(async (req) => {
       if (!["Lent", "Received Back", "Borrowed", "Repayment"].includes(lt)) return json({ ok: false, error: "loan_type must be Lent / Received Back / Borrowed / Repayment" }, 400);
       if (!body.person) return json({ ok: false, error: "person is required" }, 400);
       if (!body.account) return json({ ok: false, error: "account is required" }, 400);
+      if (!(await accountExists(body.account))) return json({ ok: false, error: "account not found: " + body.account }, 400);
       inserted = await rest("POST", "loans", {
         date,
         type: lt,
@@ -159,7 +195,9 @@ Deno.serve(async (req) => {
         note: body.note || "",
         doc_url: body.doc_url || null,
       });
-      const people = await rest("GET", "loan_people", null, "?name=eq." + encodeURIComponent(body.person) + "&select=id");
+      // Gemini audit 2.6: match the person case-insensitively so "Arif Bhai"
+      // and "arif bhai" do not create duplicate loan_people rows.
+      const people = await rest("GET", "loan_people", null, "?name=ilike." + encodeURIComponent(body.person) + "&select=id");
       if (!people || !people.length) {
         await rest("POST", "loan_people", { name: body.person, opening_owed_to_you: 0, opening_you_owe: 0 });
       }
