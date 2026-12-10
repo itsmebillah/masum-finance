@@ -399,6 +399,9 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const fmt = n => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmt0 = n => Math.round(Number(n)||0).toLocaleString('en-US');
+/* Masum (11 Dec 2026): if a value has no paise after the point (e.g. 712.00),
+   show it rounded (712); if it has a real decimal value (e.g. 712.74), show it. */
+const fmtTrim = n => { const v = Number(n)||0; return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); };
 const round2 = n => Math.round((Number(n)||0)*100)/100;
 const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function todayDhaka(){ return new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Dhaka'})); }
@@ -746,7 +749,7 @@ function renderAll(){
     /* B6 (Claude + GPT, 11 Dec 2026): show the sign on the Carry-over card.
        The old code showed the absolute value, so a negative carry-over
        looked like a positive saving. Colour alone is not enough. */
-    kpiCard('carry','Carry-over',(C.carryTotal>=0?'+ ':'- ')+fmt(Math.abs(C.carryTotal)),'Budget minus spent, completed months',true,C.carryTotal>=0?'c-green v-green':'c-red v-red');
+    kpiCard('carry','Carry-over',fmtTrim(Math.abs(C.carryTotal)),'Budget minus spent, completed months',true,C.carryTotal>=0?'c-green v-green':'c-red v-red');
   // month KPIs (Expense = FULL total, V34)
   const ml = monthLabel(S.selectedMonth);
   $('#monthKpis').innerHTML =
