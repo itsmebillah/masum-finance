@@ -663,7 +663,7 @@ function compute(){
     personalExpense, personalBudgetTotal, personalBudgetSpent, totalExpense, perCat, incomeM, investM, savingsM, rate, cashInHand,
     allInc, allExp, allInv, allBal, owedList, oweList, owedTotal, oweTotal, netOwe,
     invCost, invVal, salary, daanMonthly, dailyAuto, cityBal, daysCover, daanDeposits, daanGiven, daanAutoTotal,
-    upcomingDivs, pace, paceAlerts, smCount, smAmt, smBudget, smCat, mExp, mInc, mInv, carryMonths, carryTotal };
+    upcomingDivs, divReceived, pace, paceAlerts, smCount, smAmt, smBudget, smCat, mExp, mInc, mInv, carryMonths, carryTotal };
 }
 
 /* ================= render ================= */
@@ -1237,6 +1237,12 @@ function openHoldingModal(name){
   const sym = String(s.symbol||s.name||'').toUpperCase();
   const snap = MARKET_SNAPSHOT.holdings[sym];
   const div = S.dividends.find(d=>String(d.company||'').toUpperCase()===sym);
+  // Dividend display status (Masum, 10 Dec 2026): the dividends table still says
+  // 'upcoming' for LHB, but the money already arrived (31.45 recorded 8 Dec). The
+  // modal must not show 'upcoming' for a dividend that is already recorded as
+  // Dividend income. Use the same divReceived set that hides it from the
+  // upcoming list, instead of the raw stored status.
+  const divStatus = div ? (compute().divReceived.has(sym) ? 'received' : div.status) : null;
   let h='<h2>'+esc(s.name)+'</h2>'
     +'<div class="pill"><span>Quantity</span><b>'+fmt(s.shares)+'</b></div>'
     +'<div class="pill"><span>Average cost</span><b>'+fmt(s.avg_cost)+'</b></div>'
@@ -1247,7 +1253,7 @@ function openHoldingModal(name){
   if(s.kind) h+='<div class="pill"><span>Type</span><b>'+esc(s.kind)+'</b></div>';
   if(s.note) h+='<div class="note">'+esc(s.note)+'</div>';
   if(snap) h+='<div class="note">Verdict: '+esc(snap.verdict)+' · '+(snap.halal?'Halal':'Not halal')+' · '+esc(snap.reason)+'</div>';
-  if(div) h+='<div class="pill"><span>Dividend ('+esc(div.status)+')</span><b>'+fmt(div.amount)+' on '+esc(div.payment_date)+'</b></div>';
+  if(div) h+='<div class="pill"><span>Dividend ('+esc(divStatus)+')</span><b>'+fmt(div.amount)+' on '+esc(div.payment_date)+'</b></div>';
   if(/shanta/i.test(s.name||'')){
     const sipDay=settingsGet('sip_day','15'), sipAmt=Number(settingsGet('sip_amount','2000'))||2000;
     h+='<div class="note">SIP '+fmt(sipAmt)+' Taka every month, on the '+sipDay+'th.</div>';
