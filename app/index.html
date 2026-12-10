@@ -1712,8 +1712,14 @@ function init(){
   $('#mLogout').onclick = ()=>{ doLogout(); };
   $$('.tabs button, .bottomnav button').forEach(b=>{ b.onclick=()=>switchTab(b.dataset.tab); });
   $('#fabAdd').onclick = ()=>openEntryMenu();
+  // TEMP REVIEW MODE (password off, 10 Dec 2026, for Gemini deep review).
+  // Enters the app without requiring a login session. Data reads work because
+  // a temporary anon SELECT RLS policy was added in Supabase.
+  // REVERT: restore the session check (enterApp only when data.session exists)
+  // and drop the "Temp review anon read" RLS policies. See AGENTS.md.
   sb.auth.getSession().then(({data})=>{
-    if(data.session){ S.user=data.session.user; enterApp(); }
+    if(data.session){ S.user=data.session.user; }
+    enterApp();
   });
   sb.auth.onAuthStateChange((_ev, session)=>{ if(session && !S.user){ S.user=session.user; enterApp(); } });
 }
