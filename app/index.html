@@ -207,6 +207,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
 .pt-svg-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .pt-svg{width:100%;min-width:520px;height:185px;display:block}
 .pt-note{font-size:12px;color:var(--muted);margin:6px 0 12px}
+.pt-ranges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pt-range{font:inherit;font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:#f7f9fb;color:var(--muted);cursor:pointer}
+.pt-range.on{background:var(--teal);border-color:var(--teal);color:#fff}
 /* tappable rows/pills: everything shows details on tap */
 .tap-row{cursor:pointer}
 .bar-row.tap-row:hover .bar-track, .acct-bar.tap-row:hover .a-track{background:#dbe3ea}
@@ -361,7 +364,6 @@ body.has-ticker footer{padding-bottom:110px}
       <div class="card"><h2>BRAC EPL Shares</h2><div id="bracCard"></div></div>
     </div>
     <div class="card"><h2>Holdings Detail</h2><div id="holdingsTable"></div></div>
-    <div class="card"><h2>Portfolio Value Trend</h2><div id="portfolioTrend"></div></div>
     <div class="grid2e">
       <div class="card"><h2>People Who Owe You</h2><div id="owedList"></div></div>
       <div class="card"><h2>People You Owe</h2><div id="oweList"></div></div>
@@ -370,6 +372,7 @@ body.has-ticker footer{padding-bottom:110px}
       <div class="card"><h2>Daan Fund</h2><div id="daanCard"></div></div>
       <div class="card"><h2>Coming Up</h2><div id="comingUp"></div></div>
     </div>
+    <div class="card"><h2>Portfolio Value Trend</h2><div id="portfolioTrend"></div></div>
   </div>
 
   <!-- ===== MARKET ===== -->
@@ -434,7 +437,7 @@ const S = {
   user:null, loaded:false, accounts:[], categories:[], expenses:[], income:[], investTx:[],
   transfers:[], loans:[], loanPeople:[], daan:[], investments:[], dividends:[],
   notes:[], specialDays:[], market:[], sharePrices:[], marketHistory:[], settings:{},
-  selectedMonth:'', months:[]
+  selectedMonth:'', months:[], trendRange:'all'
 };
 const settingsGet = (k, def) => (S.settings[k]!==undefined && S.settings[k]!=='' ? S.settings[k] : def);
 let LAST_RECENT = []; // recent transactions, for the tap-to-view detail modal
@@ -984,25 +987,37 @@ function renderInvestTab(C){
       else pts.push(livePt);
     }
   }
-  const firstPt = pts[0], lastPt = pts[pts.length - 1];
+  /* Masum (11 Dec 2026): week / month / year filter for the trend. The range
+     filters the recorded points by date; if a range leaves fewer than 2
+     points, show everything instead so the chart never goes empty. */
+  const rangeDays = { '1W': 7, '1M': 30, '1Y': 365 }[S.trendRange || 'all'];
+  let chartPts = pts;
+  if (rangeDays && pts.length) {
+    const lastD = new Date(pts[pts.length - 1].date);
+    const cutoff = new Date(lastD); cutoff.setDate(cutoff.getDate() - rangeDays);
+    const filtered = pts.filter(p => new Date(p.date) >= cutoff);
+    if (filtered.length >= 2) chartPts = filtered;
+  }
+  const firstPt = chartPts[0], lastPt = chartPts[chartPts.length - 1];
   const diff = round2(lastPt.total - firstPt.total);
   const diffPct = firstPt.total > 0 ? (Math.round((diff / firstPt.total) * 10000) / 100).toFixed(2) : '0.00';
   const sign = diff >= 0 ? '+' : '-';
   const W = 600, H = 185, padL = 48, padR = 54, padT = 28, padB = 32;
-  const vals = pts.map(p => p.total);
+  const vals = chartPts.map(p => p.total);
   const minV = Math.min(...vals), maxV = Math.max(...vals);
   const spanV = (maxV - minV) || 1;
-  const stepX = pts.length > 1 ? (W - padL - padR) / (pts.length - 1) : 0;
-  const coords = pts.map((p, i) => ({
+  const stepX = chartPts.length > 1 ? (W - padL - padR) / (chartPts.length - 1) : 0;
+  const coords = chartPts.map((p, i) => ({
     x: round2(padL + i * stepX),
     y: round2(padT + (1 - (p.total - minV) / spanV) * (H - padT - padB)),
     pt: p
   }));
   const poly = coords.map(c => c.x + ',' + c.y).join(' ');
-  const hasLive = pts.some(p => p.isLive);
-  const noteTxt = hasLive
+  const hasLive = chartPts.some(p => p.isLive);
+  const noteTxt = (S.trendRange && S.trendRange !== 'all' ? 'Showing the last ' + ({'1W':'week','1M':'month','1Y':'year'})[S.trendRange] + ' (' + chartPts.length + ' of ' + pts.length + ' points). ' : '')
+    + (hasLive
     ? '7 recorded points (30 Nov - 9 Dec 2026) plus today\'s live value. Missing dates have no data and are not shown.'
-    : '7 recorded points (30 Nov - 9 Dec 2026). Missing dates have no data and are not shown.';
+    : '7 recorded points (30 Nov - 9 Dec 2026). Missing dates have no data and are not shown.');
   const svgHtml = '<div class="pt-svg-wrap"><svg class="pt-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">'
     + '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="var(--line)" stroke-width="1"/>'
     + '<polyline fill="none" stroke="var(--teal)" stroke-width="2.5" points="' + poly + '"/>'
@@ -1015,10 +1030,12 @@ function renderInvestTab(C){
       }).join('')
     + '</svg></div>';
   const tblHtml = '<div class="table-wrap"><table><tr><th>Date</th><th class="num">Shares</th><th class="num">Shanta</th><th class="num">Total</th></tr>'
-    + pts.slice().reverse().map(p => '<tr><td>' + esc(shortDate(p.date)) + (p.isLive ? ' <span class="badge inv">Live</span>' : '') + '</td><td class="num">' + fmt(p.shares) + '</td><td class="num">' + fmt(p.shanta) + '</td><td class="num"><b>' + fmt(p.total) + '</b></td></tr>').join('')
+    + chartPts.slice().reverse().map(p => '<tr><td>' + esc(shortDate(p.date)) + (p.isLive ? ' <span class="badge inv">Live</span>' : '') + '</td><td class="num">' + fmt(p.shares) + '</td><td class="num">' + fmt(p.shanta) + '</td><td class="num"><b>' + fmt(p.total) + '</b></td></tr>').join('')
     + '</table></div>';
+  const rangeBtns = '<div class="pt-ranges">' + [['all','All'],['1W','1W'],['1M','1M'],['1Y','1Y']].map(([k,label]) => '<button type="button" class="pt-range' + ((S.trendRange||'all')===k ? ' on' : '') + '" onclick="setTrendRange(\'' + k + '\')">' + label + '</button>').join('') + '</div>';
   $('#portfolioTrend').innerHTML =
-    '<div class="pt-head"><span class="note" style="margin:0">' + esc(shortDate(firstPt.date)) + ' to ' + esc(shortDate(lastPt.date)) + '</span>'
+    rangeBtns
+    + '<div class="pt-head"><span class="note" style="margin:0">' + esc(shortDate(firstPt.date)) + ' to ' + esc(shortDate(lastPt.date)) + '</span>'
     + '<span class="pt-change ' + (diff >= 0 ? 'up' : 'dn') + '">' + sign + fmt(Math.abs(diff)) + ' BDT (' + sign + Math.abs(Number(diffPct)).toFixed(2) + '%)</span></div>'
     + svgHtml
     + '<div class="pt-note">' + esc(noteTxt) + '</div>'
@@ -1028,6 +1045,12 @@ function renderInvestTab(C){
   up += '<div class="pill tap" onclick="openSipModal()"><span>SIP: '+esc(sipFund)+'</span><b>'+fmt(sipAmt)+' on the '+sipDay+'th</b></div>';
   if(C.upcomingDivs.length) up = '<div class="pill tap" onclick="openDividendModal()"><span>Total dividends coming</span><b>'+fmt(C.upcomingDivs.reduce((a,d)=>a+Number(d.amount||0),0))+'</b></div>' + up;
   $('#comingUp').innerHTML = up;
+}
+/* Masum (11 Dec 2026): Portfolio Value Trend range filter (All / 1W / 1M / 1Y).
+   Re-renders the Invest tab with the selected range. */
+function setTrendRange(r){
+  S.trendRange = r;
+  renderInvestTab(compute());
 }
 function renderLoans(C){
   const norm = s => String(s||'').trim().toLowerCase();
