@@ -279,25 +279,22 @@ begin
     declare
       v_out numeric(12,2);
     begin
+      /* GPT Round 4: lock the person's loan_people rows first so concurrent
+         repayments cannot race past this check, and use subqueries so
+         duplicate-case rows (e.g. "Arif Bhai" and "arif bhai") are summed
+         instead of a GROUP BY silently returning only the first row. */
+      perform 1 from public.loan_people where lower(name) = lower(v_canonical_person) for update;
       if v_type = 'Received Back' then
-        select coalesce(lp.opening_owed_to_you, 0)
-             + coalesce(sum(case when l.type = 'Lent' then l.amount when l.type = 'Received Back' then -l.amount else 0 end), 0)
-          into v_out
-          from public.loan_people lp
-          left join public.loans l on lower(l.person) = lower(lp.name)
-          where lower(lp.name) = lower(v_canonical_person)
-          group by lp.opening_owed_to_you;
+        select coalesce((select sum(coalesce(opening_owed_to_you, 0)) from public.loan_people where lower(name) = lower(v_canonical_person)), 0)
+             + coalesce((select sum(case when type = 'Lent' then amount when type = 'Received Back' then -amount else 0 end) from public.loans where lower(person) = lower(v_canonical_person)), 0)
+          into v_out;
         if v_amt > coalesce(v_out, 0) then
           raise exception 'Received Back % exceeds the outstanding amount owed by % (%)', v_amt, v_canonical_person, coalesce(v_out, 0);
         end if;
       else
-        select coalesce(lp.opening_you_owe, 0)
-             + coalesce(sum(case when l.type = 'Borrowed' then l.amount when l.type = 'Repayment' then -l.amount else 0 end), 0)
-          into v_out
-          from public.loan_people lp
-          left join public.loans l on lower(l.person) = lower(lp.name)
-          where lower(lp.name) = lower(v_canonical_person)
-          group by lp.opening_you_owe;
+        select coalesce((select sum(coalesce(opening_you_owe, 0)) from public.loan_people where lower(name) = lower(v_canonical_person)), 0)
+             + coalesce((select sum(case when type = 'Borrowed' then amount when type = 'Repayment' then -amount else 0 end) from public.loans where lower(person) = lower(v_canonical_person)), 0)
+          into v_out;
         if v_amt > coalesce(v_out, 0) then
           raise exception 'Repayment % exceeds the outstanding amount you owe % (%)', v_amt, v_canonical_person, coalesce(v_out, 0);
         end if;
@@ -404,17 +401,27 @@ begin
   )
   returning id into v_id;
 
+  /* GPT Round 4: lock the two accounts in alphabetical order, like
+     add_transfer does, so a concurrent transfer and a Daan deposit between
+     the same accounts cannot deadlock by locking in opposite orders.
+     Also return the source balance so the frontend can sync it locally
+     even if the final loadAll() fails. */
   if v_type = 'deposit' then
-    v_delta := v_amt;
+    declare
+      v_from text := trim(p_from_account);
+      v_from_bal numeric(12,2);
+    begin
+      if v_from < 'City Bank' then
+        v_from_bal := public.adjust_account_balance(v_from, -v_amt);
+        v_new_bal := public.adjust_account_balance('City Bank', v_amt);
+      else
+        v_new_bal := public.adjust_account_balance('City Bank', v_amt);
+        v_from_bal := public.adjust_account_balance(v_from, -v_amt);
+      end if;
+      return jsonb_build_object('id', v_id, 'account', 'City Bank', 'new_balance', v_new_bal, 'from_account', v_from, 'from_balance', v_from_bal);
+    end;
   else
-    v_delta := -v_amt;
-  end if;
-
-  v_new_bal := public.adjust_account_balance('City Bank', v_delta);
-  /* B2 (Claude, 11 Dec 2026): debit the source account for a deposit, so
-     the money moves instead of being created. */
-  if v_type = 'deposit' then
-    perform public.adjust_account_balance(trim(p_from_account), -v_amt);
+    v_new_bal := public.adjust_account_balance('City Bank', -v_amt);
   end if;
 
   return jsonb_build_object(
@@ -487,97 +494,97 @@ begin
   -- All deletes + inserts below run in this function's single transaction.
   -- Any error rolls everything back.
   delete from public.expenses;
-  if p_backup ? 'expenses' then
+  if jsonb_typeof(p_backup->'expenses') = 'array' then
     insert into public.expenses select * from jsonb_populate_recordset(null::public.expenses, p_backup->'expenses');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('expenses', v_n);
 
   delete from public.income;
-  if p_backup ? 'income' then
+  if jsonb_typeof(p_backup->'income') = 'array' then
     insert into public.income select * from jsonb_populate_recordset(null::public.income, p_backup->'income');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('income', v_n);
 
   delete from public.invest_tx;
-  if p_backup ? 'invest_tx' then
+  if jsonb_typeof(p_backup->'invest_tx') = 'array' then
     insert into public.invest_tx select * from jsonb_populate_recordset(null::public.invest_tx, p_backup->'invest_tx');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('invest_tx', v_n);
 
   delete from public.transfers;
-  if p_backup ? 'transfers' then
+  if jsonb_typeof(p_backup->'transfers') = 'array' then
     insert into public.transfers select * from jsonb_populate_recordset(null::public.transfers, p_backup->'transfers');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('transfers', v_n);
 
   delete from public.loans;
-  if p_backup ? 'loans' then
+  if jsonb_typeof(p_backup->'loans') = 'array' then
     insert into public.loans select * from jsonb_populate_recordset(null::public.loans, p_backup->'loans');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('loans', v_n);
 
   delete from public.loan_people;
-  if p_backup ? 'loan_people' then
+  if jsonb_typeof(p_backup->'loan_people') = 'array' then
     insert into public.loan_people select * from jsonb_populate_recordset(null::public.loan_people, p_backup->'loan_people');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('loan_people', v_n);
 
   delete from public.daan_fund;
-  if p_backup ? 'daan_fund' then
+  if jsonb_typeof(p_backup->'daan_fund') = 'array' then
     insert into public.daan_fund select * from jsonb_populate_recordset(null::public.daan_fund, p_backup->'daan_fund');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('daan_fund', v_n);
 
   delete from public.investments;
-  if p_backup ? 'investments' then
+  if jsonb_typeof(p_backup->'investments') = 'array' then
     insert into public.investments select * from jsonb_populate_recordset(null::public.investments, p_backup->'investments');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('investments', v_n);
 
   delete from public.dividends;
-  if p_backup ? 'dividends' then
+  if jsonb_typeof(p_backup->'dividends') = 'array' then
     insert into public.dividends select * from jsonb_populate_recordset(null::public.dividends, p_backup->'dividends');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('dividends', v_n);
 
   delete from public.notes;
-  if p_backup ? 'notes' then
+  if jsonb_typeof(p_backup->'notes') = 'array' then
     insert into public.notes select * from jsonb_populate_recordset(null::public.notes, p_backup->'notes');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('notes', v_n);
 
   delete from public.special_days;
-  if p_backup ? 'special_days' then
+  if jsonb_typeof(p_backup->'special_days') = 'array' then
     insert into public.special_days select * from jsonb_populate_recordset(null::public.special_days, p_backup->'special_days');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('special_days', v_n);
 
   delete from public.market_analysis;
-  if p_backup ? 'market_analysis' then
+  if jsonb_typeof(p_backup->'market_analysis') = 'array' then
     insert into public.market_analysis select * from jsonb_populate_recordset(null::public.market_analysis, p_backup->'market_analysis');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('market_analysis', v_n);
 
   delete from public.share_prices;
-  if p_backup ? 'share_prices' then
+  if jsonb_typeof(p_backup->'share_prices') = 'array' then
     insert into public.share_prices select * from jsonb_populate_recordset(null::public.share_prices, p_backup->'share_prices');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('share_prices', v_n);
 
   delete from public.market_history;
-  if p_backup ? 'market_history' then
+  if jsonb_typeof(p_backup->'market_history') = 'array' then
     insert into public.market_history select * from jsonb_populate_recordset(null::public.market_history, p_backup->'market_history');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('market_history', v_n);
 
   delete from public.accounts;
-  if p_backup ? 'accounts' then
+  if jsonb_typeof(p_backup->'accounts') = 'array' then
     insert into public.accounts select * from jsonb_populate_recordset(null::public.accounts, p_backup->'accounts');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('accounts', v_n);
 
   delete from public.categories;
-  if p_backup ? 'categories' then
+  if jsonb_typeof(p_backup->'categories') = 'array' then
     insert into public.categories select * from jsonb_populate_recordset(null::public.categories, p_backup->'categories');
   end if;
   get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('categories', v_n);

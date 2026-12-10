@@ -893,7 +893,7 @@ function renderAccounts(C){
 }
 function txRow(r, type, idx){
   const badge = type==='Income'?'<span class="badge inc">Income</span>':type==='Expense'?'<span class="badge exp">Expense</span>':'<span class="badge inv">Invest</span>';
-  const docUrl = (/^https?:\/\//i.test(String(r.doc_url||'').trim()) ? String(r.doc_url).trim() : '') || (/^https?:\/\//.test(String(r.note||'').trim()) ? String(r.note).trim() : '');
+  const docUrl = docRef(r);
   /* B9 (Claude, 11 Dec 2026): receipts are private; open via a signed URL. */
   const doc = docUrl ? ' <a class="doc" href="javascript:void(0)" onclick="event.stopPropagation();openReceipt(\''+esc(docUrl).replace(/'/g,'\\\'')+'\')">Photo</a>' : '';
   return '<tr class="tap-row" onclick="openTxModal('+idx+')"><td>'+esc(dMon(new Date(r.date)))+'</td><td>'+badge+'</td><td>'+esc(r.category||'')+'</td><td>'+esc(r.details||'')+doc+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td></tr>';
@@ -1028,7 +1028,7 @@ function renderInvestTab(C){
 }
 function renderLoans(C){
   const norm = s => String(s||'').trim().toLowerCase();
-  const docFor = name => { const k=norm(name); const rows=S.loans.filter(l=>norm(l.person)===k&&/^https?:\/\//i.test(String(l.doc_url||'').trim())).sort((a,b)=>String(b.date).localeCompare(String(a.date))); return rows.length?rows[0].doc_url:null; };
+  const docFor = name => { const k=norm(name); const rows=S.loans.filter(l=>norm(l.person)===k&&docRef(l)).sort((a,b)=>String(b.date).localeCompare(String(a.date))); return rows.length?docRef(rows[0]):null; };
   const list = arr => arr.length ? arr.map(p=>{ const doc=docFor(p.name); return '<div class="pill tap" data-person="'+esc(p.name)+'" onclick="openPersonModal(this.dataset.person)"><span>'+esc(p.name)+(doc?' <a class="doc" href="javascript:void(0)" onclick="event.stopPropagation();openReceipt(\''+esc(doc).replace(/'/g,'\\\'')+'\')">Photo</a>':'')+'</span><b>'+fmt(p.amount)+'</b></div>'; }).join('') : '<div class="empty">Nobody.</div>';
   $('#owedList').innerHTML = list(C.owedList) + (C.owedList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.owedTotal)+'</b></div>':'');
   $('#oweList').innerHTML = list(C.oweList) + (C.oweList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.oweTotal)+'</b></div><div class="note">Net: '+(C.netOwe>0?'you owe '+fmt(C.netOwe):'you are owed '+fmt(Math.abs(C.netOwe)))+'</div><div class="note">Loan movements this month are tracked in the Loan section.</div>':'');
@@ -1220,7 +1220,9 @@ function openKpiModal(id, C){
   } else if(id==='allbal'){
     h='<h2>All-Time Cash Flow</h2><div class="note">Income minus expense minus invested. This is a cash-flow remainder, not net worth: loans, Daan and opening balances are not included.</div><div class="pill"><span>Total income</span><b>'+fmt(C.allInc)+'</b></div><div class="pill"><span>Total expense</span><b>'+fmt(C.allExp)+'</b></div><div class="pill"><span>Total invested</span><b>'+fmt(C.allInv)+'</b></div><div class="pill"><span><b>Balance</b></span><b>'+fmt(C.allBal)+'</b></div>';
   } else if(id==='invval'){
-    h='<h2>Holdings Detail</h2>'+S.investments.map(s=>'<div class="pill"><span>'+esc(s.name)+' ('+fmt(s.shares)+')</span><b>'+fmt(Number(s.shares||0)*Number(s.current_price||0))+'</b></div>').join('');
+    /* GPT Round 4: show "Price missing" instead of 0.00 when the price is
+       unknown, so a missing price is never mistaken for a worthless holding. */
+    h='<h2>Holdings Detail</h2>'+S.investments.map(s=>{ const p = (s.current_price==null||s.current_price==='') ? 'Price missing' : fmt(Number(s.shares||0)*Number(s.current_price||0)); return '<div class="pill"><span>'+esc(s.name)+' ('+fmt(s.shares)+')</span><b>'+p+'</b></div>'; }).join('');
   } else if(id==='owed'){
     h='<h2>People Who Owe You</h2>'+C.owedList.map(p=>'<div class="pill"><span>'+esc(p.name)+'</span><b>'+fmt(p.amount)+'</b></div>').join('')+'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.owedTotal)+'</b></div>';
   } else if(id==='owe'){
@@ -1248,7 +1250,7 @@ function openKpiModal(id, C){
       +'<div class="pill"><span><b>Total cost</b></span><b>'+fmt(C.invCost)+'</b></div>';
   } else if(id==='invval2'){
     h='<h2>Current Value</h2><div class="note">What each holding is worth now (units x current price / NAV).</div>'
-      +S.investments.map(s=>'<div class="pill"><span>'+esc(s.name)+'</span><b>'+fmt(round2(Number(s.shares||0)*Number(s.current_price||0)))+'</b></div>').join('')
+      +S.investments.map(s=>{ const p = (s.current_price==null||s.current_price==='') ? 'Price missing' : fmt(round2(Number(s.shares||0)*Number(s.current_price||0))); return '<div class="pill"><span>'+esc(s.name)+'</span><b>'+p+'</b></div>'; }).join('')
       +'<div class="pill"><span><b>Total value</b></span><b>'+fmt(C.invVal)+'</b></div>'
       +'<div class="pill"><span>Gain / Loss</span><b>'+fmt(round2(C.invVal-C.invCost))+'</b></div>';
   } else if(id==='invgain'){
@@ -1370,7 +1372,7 @@ function openPersonModal(name){
     +'<div class="pill"><span>They owe you</span><b>'+fmt(b.owedToYou)+'</b></div>'
     +'<div class="pill"><span>You owe them</span><b>'+fmt(b.youOwe)+'</b></div>'
     +'<h3>All movements ('+rows.length+')</h3>'
-    +(rows.length?'<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>'+rows.map(l=>'<tr><td>'+esc(dMon(new Date(l.date)))+'</td><td>'+esc(l.type)+(l.note?' · '+esc(l.note):'')+(/^https?:\/\//i.test(String(l.doc_url||'').trim())?' <a class="doc" href="javascript:void(0)" onclick="openReceipt(\''+esc(l.doc_url).replace(/'/g,'\\\'')+'\')">Photo</a>':'')+'</td><td class="num"><b>'+fmt(l.amount)+'</b></td></tr>').join('')+'</table></div>':'<div class="empty">No loan movements recorded.</div>');
+    +(rows.length?'<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>'+rows.map(l=>'<tr><td>'+esc(dMon(new Date(l.date)))+'</td><td>'+esc(l.type)+(l.note?' · '+esc(l.note):'')+(docRef(l)?' <a class="doc" href="javascript:void(0)" onclick="openReceipt(\''+esc(docRef(l)).replace(/'/g,'\\\'')+'\')">Photo</a>':'')+'</td><td class="num"><b>'+fmt(l.amount)+'</b></td></tr>').join('')+'</table></div>':'<div class="empty">No loan movements recorded.</div>');
   openModal(h);
 }
 function openDividendModal(company){
@@ -1462,7 +1464,7 @@ function openTxModal(i){
     +'<div class="pill"><span>Amount</span><b>'+sign+fmt(r.amount)+'</b></div>'
     +(r.account?'<div class="pill"><span>Account</span><b>'+esc(r.account)+'</b></div>':'')
     +(r.payment_method?'<div class="pill"><span>Payment method</span><b>'+esc(r.payment_method)+'</b></div>':'');
-  const docUrl = (/^https?:\/\//i.test(String(r.doc_url||'').trim()) ? String(r.doc_url).trim() : '') || (/^https?:\/\//.test(String(r.note||'').trim()) ? String(r.note).trim() : '');
+  const docUrl = docRef(r);
   if(docUrl) h+='<div class="pill"><span>Receipt photo</span><b><a class="doc" href="javascript:void(0)" onclick="openReceipt(\''+esc(docUrl).replace(/'/g,'\\\'')+'\')">Open photo</a></b></div>';
   if(r.note && !/^https?:\/\//.test(String(r.note).trim())) h+='<div class="note">'+esc(r.note)+'</div>';
   openModal(h);
@@ -1576,12 +1578,27 @@ function receiptPath(stored){
   if(/^https?:\/\//i.test(s)) return '';
   return s;
 }
+/* GPT Round 4 (11 Dec 2026): the B9 fix stored raw storage paths, but the
+   render sites still required an http(s) URL, so new receipt photos never
+   showed. docRef() accepts either a full http(s) URL (old entries, external
+   links) or a safe relative storage path (new uploads). */
+function docRef(r){
+  const d = String((r && r.doc_url) || '').trim();
+  if(d && (/^https?:\/\//i.test(d) || (/^[a-zA-Z0-9._\-\/]+$/.test(d) && !d.includes('..')))) return d;
+  const n = String((r && r.note) || '').trim();
+  return /^https?:\/\//i.test(n) ? n : '';
+}
 async function openReceipt(stored){
-  const path = receiptPath(stored);
-  if(!path){ toast('Receipt link is not available.'); return; }
-  const { data, error } = await sb.storage.from(RECEIPTS_BUCKET).createSignedUrl(path, 3600);
-  if(error || !data || !data.signedUrl){ toast('Could not open the receipt: '+(error?error.message:'unknown error')); return; }
-  window.open(data.signedUrl, '_blank', 'noopener');
+  const s = String(stored||'').trim();
+  const path = receiptPath(s);
+  if(path){
+    const { data, error } = await sb.storage.from(RECEIPTS_BUCKET).createSignedUrl(path, 3600);
+    if(error || !data || !data.signedUrl){ toast('Could not open the receipt: '+(error?error.message:'unknown error')); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
+    return;
+  }
+  if(/^https?:\/\//i.test(s)){ window.open(s, '_blank', 'noopener'); return; }
+  toast('Receipt link is not available.');
 }
 function openEntryMenu(){
   openFabMenu();
@@ -1778,8 +1795,9 @@ async function submitEntry(e){
       if(error) throw error;
       if(data){
         syncLocalAccountBalance('City Bank', data.new_balance);
-        /* The source account was also debited; the final loadAll() below
-           refreshes all balances. */
+        /* GPT Round 4: the RPC also returns the source balance, so sync it
+           locally instead of relying only on the final loadAll(). */
+        if(data.from_account && data.from_balance != null) syncLocalAccountBalance(data.from_account, data.from_balance);
       }
     }
 
@@ -1865,8 +1883,10 @@ function downloadFile(name, content, type){
 function csvCell(v){
   let s = String(v==null?'':v);
   /* B13 (Claude, 11 Dec 2026): neutralise CSV formula injection. A cell
-     starting with =, +, - or @ can run as a formula when opened in Excel. */
-  if(/^[=+\-@]/.test(s)) s = "'" + s;
+     starting with =, +, - or @ can run as a formula when opened in Excel.
+     GPT Round 4: also guard tab and carriage-return, which can hide a
+     formula prefix after trimming. */
+  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
   return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
 }
 function downloadMonthReport(){

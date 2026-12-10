@@ -97,21 +97,53 @@ Deno.serve(async (req) => {
     const rows = await res.json();
     return Array.isArray(rows) && rows.length ? rows[0].response : null;
   }
-  async function storeRequest(id: string, response: Record<string, unknown>) {
-    await fetch(`${SUPABASE_URL}/rest/v1/api_requests`, {
+  /* GPT Round 4 (Low): the old check-then-insert had a race — two parallel
+     retries with the same request_id could both pass the lookup before
+     either stored a response, and both would write money. Claim the id
+     FIRST with a pending row (unique primary key). Only the request that
+     creates the row proceeds; the other gets the stored response or a
+     409 to retry. */
+  async function claimRequest(id: string): Promise<boolean> {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/api_requests`, {
       method: "POST",
       headers: {
         apikey: SERVICE_KEY,
         Authorization: "Bearer " + SERVICE_KEY,
         "Content-Type": "application/json",
-        Prefer: "resolution=ignore-duplicates",
+        Prefer: "return=representation,resolution=ignore-duplicates",
       },
-      body: JSON.stringify({ request_id: id, response }),
+      body: JSON.stringify({ request_id: id, response: { pending: true } }),
+    });
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length > 0;
+  }
+  async function updateRequest(id: string, response: Record<string, unknown>) {
+    await fetch(`${SUPABASE_URL}/rest/v1/api_requests?request_id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: {
+        apikey: SERVICE_KEY,
+        Authorization: "Bearer " + SERVICE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ response }),
+    });
+  }
+  async function deleteRequest(id: string) {
+    await fetch(`${SUPABASE_URL}/rest/v1/api_requests?request_id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY },
     });
   }
   if (requestId) {
-    const prev = await lookupRequest(requestId);
-    if (prev) return json({ ...(prev as Record<string, unknown>), duplicate: true });
+    const claimed = await claimRequest(requestId);
+    if (!claimed) {
+      const prev = await lookupRequest(requestId);
+      if (prev && !(prev as Record<string, unknown>).pending) {
+        return json({ ...(prev as Record<string, unknown>), duplicate: true });
+      }
+      return json({ ok: false, error: "This request is already being processed. Please retry in a moment." }, 409);
+    }
   }
 
   try {
@@ -199,9 +231,12 @@ Deno.serve(async (req) => {
 
     const id = result && typeof result.id === "string" ? result.id : null;
     const out = { ok: true, id };
-    if (requestId) await storeRequest(requestId, out);
+    if (requestId) await updateRequest(requestId, out);
     return json(out);
   } catch (e) {
+    /* GPT Round 4: release the idempotency claim on failure so a retry
+       with the same request_id can proceed instead of hitting a 409. */
+    if (requestId) await deleteRequest(requestId);
     /* B12 / GPT F05 (11 Dec 2026): do not expose internal database error
        messages in the public response. The detail stays in the server
        logs; the client gets a generic message. */
