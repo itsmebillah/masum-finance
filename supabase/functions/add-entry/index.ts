@@ -70,8 +70,49 @@ Deno.serve(async (req) => {
   const amount = round2(body.amount);
   const date = String(body.date || "");
 
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ ok: false, error: "date must be YYYY-MM-DD" }, 400);
-  if (!(amount > 0)) return json({ ok: false, error: "amount must be > 0" }, 400);
+  /* GPT F05 (11 Dec 2026): validate that the date is a real calendar date
+     (not just the right shape) and that the amount is a positive number
+     with at most 2 decimals inside the database numeric(12,2) range. */
+  const dateObj = new Date(`${date}T00:00:00.000Z`);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(dateObj.getTime()) && dateObj.toISOString().slice(0, 10) === date;
+  if (!validDate) return json({ ok: false, error: "Invalid calendar date. Use YYYY-MM-DD." }, 400);
+  const amountText = String(body.amount ?? "").trim();
+  const validAmountFormat = /^\d{1,10}(\.\d{1,2})?$/.test(amountText);
+  const cents = validAmountFormat ? Math.round(Number(amountText) * 100) : NaN;
+  if (!Number.isSafeInteger(cents) || cents <= 0 || cents > 999999999999) {
+    return json({ ok: false, error: "Amount must be positive and within the supported limit." }, 400);
+  }
+
+  /* B12 / F05 (Claude + GPT, 11 Dec 2026): idempotency. If the AI client
+     sends a request_id and retries after a timeout, the same entry must
+     not be created twice. The api_requests table stores each completed
+     request; a repeat returns the original result. Clients that do not
+     send request_id are unaffected. */
+  const requestId = typeof body.request_id === "string" && body.request_id.trim() ? body.request_id.trim() : null;
+  async function lookupRequest(id: string) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/api_requests?request_id=eq.${encodeURIComponent(id)}&select=response`, {
+      headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY },
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length ? rows[0].response : null;
+  }
+  async function storeRequest(id: string, response: Record<string, unknown>) {
+    await fetch(`${SUPABASE_URL}/rest/v1/api_requests`, {
+      method: "POST",
+      headers: {
+        apikey: SERVICE_KEY,
+        Authorization: "Bearer " + SERVICE_KEY,
+        "Content-Type": "application/json",
+        Prefer: "resolution=ignore-duplicates",
+      },
+      body: JSON.stringify({ request_id: id, response }),
+    });
+  }
+  if (requestId) {
+    const prev = await lookupRequest(requestId);
+    if (prev) return json({ ...(prev as Record<string, unknown>), duplicate: true });
+  }
 
   try {
     let result: Record<string, unknown> | null = null;
@@ -79,6 +120,9 @@ Deno.serve(async (req) => {
     if (type === "expense") {
       if (!body.category) return json({ ok: false, error: "category is required" }, 400);
       if (!body.account) return json({ ok: false, error: "account is required" }, 400);
+      /* B12 (Claude, 11 Dec 2026): a string "false" must NOT become true.
+         The old !!body.is_one_time turned the string "false" into true,
+         marking a normal expense as one-time. */
       result = await callRpc("add_expense", {
         p_date: date,
         p_category: String(body.category),
@@ -86,7 +130,7 @@ Deno.serve(async (req) => {
         p_amount: amount,
         p_payment_method: String(body.payment_method || "cash"),
         p_account: String(body.account),
-        p_is_one_time: !!body.is_one_time,
+        p_is_one_time: body.is_one_time === true || body.is_one_time === "true",
         p_doc_url: body.doc_url ? String(body.doc_url) : null,
       });
     } else if (type === "income") {
@@ -136,21 +180,32 @@ Deno.serve(async (req) => {
       if (!["deposit", "donation", "fee"].includes(dtype)) {
         return json({ ok: false, error: "daan type must be deposit / donation / fee" }, 400);
       }
+      /* B2 (Claude, 11 Dec 2026): a deposit needs a source account. The
+         RPC debits the source and credits City Bank. */
+      if (dtype === "deposit" && !body.from_account) {
+        return json({ ok: false, error: "from_account is required for a daan deposit" }, 400);
+      }
       result = await callRpc("add_daan", {
         p_date: date,
         p_type: dtype,
         p_amount: amount,
         p_section: String(body.section || ""),
         p_note: String(body.note || ""),
+        p_from_account: dtype === "deposit" ? String(body.from_account) : null,
       });
     } else {
       return json({ ok: false, error: "type must be expense / income / transfer / loan / daan" }, 400);
     }
 
     const id = result && typeof result.id === "string" ? result.id : null;
-    return json({ ok: true, id });
+    const out = { ok: true, id };
+    if (requestId) await storeRequest(requestId, out);
+    return json(out);
   } catch (e) {
-    const msg = String(e && (e as Error).message ? (e as Error).message : e);
-    return json({ ok: false, error: msg }, 500);
+    /* B12 / GPT F05 (11 Dec 2026): do not expose internal database error
+       messages in the public response. The detail stays in the server
+       logs; the client gets a generic message. */
+    console.error("add-entry failed:", e);
+    return json({ ok: false, error: "Entry could not be saved. Please retry or contact the administrator." }, 500);
   }
 });

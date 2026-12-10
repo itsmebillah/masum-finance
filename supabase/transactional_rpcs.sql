@@ -271,6 +271,40 @@ begin
     on conflict (name) do nothing;
   end if;
 
+  /* B5 (Claude, 11 Dec 2026): reject an over-repayment. Before, a
+     "Received Back" or "Repayment" larger than the outstanding balance
+     was accepted and the excess silently vanished from the display
+     (balances below 1 Taka are hidden). */
+  if v_type in ('Received Back', 'Repayment') then
+    declare
+      v_out numeric(12,2);
+    begin
+      if v_type = 'Received Back' then
+        select coalesce(lp.opening_owed_to_you, 0)
+             + coalesce(sum(case when l.type = 'Lent' then l.amount when l.type = 'Received Back' then -l.amount else 0 end), 0)
+          into v_out
+          from public.loan_people lp
+          left join public.loans l on lower(l.person) = lower(lp.name)
+          where lower(lp.name) = lower(v_canonical_person)
+          group by lp.opening_owed_to_you;
+        if v_amt > coalesce(v_out, 0) then
+          raise exception 'Received Back % exceeds the outstanding amount owed by % (%)', v_amt, v_canonical_person, coalesce(v_out, 0);
+        end if;
+      else
+        select coalesce(lp.opening_you_owe, 0)
+             + coalesce(sum(case when l.type = 'Borrowed' then l.amount when l.type = 'Repayment' then -l.amount else 0 end), 0)
+          into v_out
+          from public.loan_people lp
+          left join public.loans l on lower(l.person) = lower(lp.name)
+          where lower(lp.name) = lower(v_canonical_person)
+          group by lp.opening_you_owe;
+        if v_amt > coalesce(v_out, 0) then
+          raise exception 'Repayment % exceeds the outstanding amount you owe % (%)', v_amt, v_canonical_person, coalesce(v_out, 0);
+        end if;
+      end if;
+    end;
+  end if;
+
   insert into public.loans (
     date, type, person, amount, account, note, doc_url
   )
@@ -308,7 +342,8 @@ create or replace function public.add_daan(
   p_type text,
   p_amount numeric,
   p_section text default null,
-  p_note text default null
+  p_note text default null,
+  p_from_account text default null
 )
 returns jsonb
 language plpgsql
@@ -340,6 +375,22 @@ begin
   if not exists (select 1 from public.accounts where name = 'City Bank') then
     raise exception 'City Bank account not found';
   end if;
+  /* B2 (Claude, 11 Dec 2026): a Deposit must come FROM somewhere. Before,
+     a deposit credited City Bank without debiting any source, so the same
+     money recorded as both a Transfer and a Daan deposit was counted
+     twice. A deposit now requires a source account; the source is debited
+     and City Bank is credited by the same amount. */
+  if v_type = 'deposit' then
+    if p_from_account is null or trim(p_from_account) = '' then
+      raise exception 'A deposit needs a source account (from_account)';
+    end if;
+    if trim(p_from_account) = 'City Bank' then
+      raise exception 'The source account cannot be City Bank itself';
+    end if;
+    if not exists (select 1 from public.accounts where name = trim(p_from_account)) then
+      raise exception 'Source account not found: %', trim(p_from_account);
+    end if;
+  end if;
 
   insert into public.daan_fund (
     date, type, amount, section, note
@@ -360,6 +411,11 @@ begin
   end if;
 
   v_new_bal := public.adjust_account_balance('City Bank', v_delta);
+  /* B2 (Claude, 11 Dec 2026): debit the source account for a deposit, so
+     the money moves instead of being created. */
+  if v_type = 'deposit' then
+    perform public.adjust_account_balance(trim(p_from_account), -v_amt);
+  end if;
 
   return jsonb_build_object(
     'id', v_id,
@@ -374,10 +430,188 @@ revoke all on function public.add_expense(date, text, text, numeric, text, text,
 revoke all on function public.add_income(date, text, text, numeric, text, text, text) from public, anon;
 revoke all on function public.add_transfer(date, text, text, numeric, text) from public, anon;
 revoke all on function public.add_loan(date, text, text, numeric, text, text, text) from public, anon;
-revoke all on function public.add_daan(date, text, numeric, text, text) from public, anon;
+revoke all on function public.add_daan(date, text, numeric, text, text, text) from public, anon;
 
 grant execute on function public.add_expense(date, text, text, numeric, text, text, boolean, text) to authenticated;
 grant execute on function public.add_income(date, text, text, numeric, text, text, text) to authenticated;
 grant execute on function public.add_transfer(date, text, text, numeric, text) to authenticated;
 grant execute on function public.add_loan(date, text, text, numeric, text, text, text) to authenticated;
-grant execute on function public.add_daan(date, text, numeric, text, text) to authenticated;
+grant execute on function public.add_daan(date, text, numeric, text, text, text) to authenticated;
+
+-- ================= B12 / F05 (Claude + GPT, 11 Dec 2026): API idempotency =================
+-- Stores each completed AI-API request so a retry with the same request_id
+-- returns the original result instead of creating a duplicate entry.
+create table if not exists public.api_requests (
+  request_id text primary key,
+  response jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table public.api_requests enable row level security;
+-- No policies for anon/authenticated: only service_role (Edge Function) can read/write.
+
+-- ================= B4 / F04 / Gemini Fix 4 (11 Dec 2026): atomic backup restore =================
+-- Replaces the whole database from a backup JSON in ONE transaction.
+-- If any table fails to restore, NOTHING is changed (full rollback).
+-- The old frontend code deleted and re-inserted table by table, so a
+-- failure halfway left the database half-wiped.
+create or replace function public.restore_backup(p_backup jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_counts jsonb := '{}'::jsonb;
+  v_n int;
+begin
+  -- Same auth guard as the add_* RPCs: service_role (Edge Function) or admin only.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  if p_backup is null or jsonb_typeof(p_backup) <> 'object' then
+    raise exception 'Backup must be a JSON object';
+  end if;
+  -- A real backup always has accounts and categories. Refuse a backup that
+  -- would wipe those tables to empty (empty-core-table guard).
+  if not (p_backup ? 'accounts') or not (p_backup ? 'categories') then
+    raise exception 'Backup is missing accounts or categories';
+  end if;
+  if jsonb_array_length(coalesce(p_backup->'accounts', '[]'::jsonb)) = 0 then
+    raise exception 'Backup has no accounts; refusing to wipe live data';
+  end if;
+  if jsonb_array_length(coalesce(p_backup->'categories', '[]'::jsonb)) = 0 then
+    raise exception 'Backup has no categories; refusing to wipe live data';
+  end if;
+
+  -- All deletes + inserts below run in this function's single transaction.
+  -- Any error rolls everything back.
+  delete from public.expenses;
+  if p_backup ? 'expenses' then
+    insert into public.expenses select * from jsonb_populate_recordset(null::public.expenses, p_backup->'expenses');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('expenses', v_n);
+
+  delete from public.income;
+  if p_backup ? 'income' then
+    insert into public.income select * from jsonb_populate_recordset(null::public.income, p_backup->'income');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('income', v_n);
+
+  delete from public.invest_tx;
+  if p_backup ? 'invest_tx' then
+    insert into public.invest_tx select * from jsonb_populate_recordset(null::public.invest_tx, p_backup->'invest_tx');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('invest_tx', v_n);
+
+  delete from public.transfers;
+  if p_backup ? 'transfers' then
+    insert into public.transfers select * from jsonb_populate_recordset(null::public.transfers, p_backup->'transfers');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('transfers', v_n);
+
+  delete from public.loans;
+  if p_backup ? 'loans' then
+    insert into public.loans select * from jsonb_populate_recordset(null::public.loans, p_backup->'loans');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('loans', v_n);
+
+  delete from public.loan_people;
+  if p_backup ? 'loan_people' then
+    insert into public.loan_people select * from jsonb_populate_recordset(null::public.loan_people, p_backup->'loan_people');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('loan_people', v_n);
+
+  delete from public.daan_fund;
+  if p_backup ? 'daan_fund' then
+    insert into public.daan_fund select * from jsonb_populate_recordset(null::public.daan_fund, p_backup->'daan_fund');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('daan_fund', v_n);
+
+  delete from public.investments;
+  if p_backup ? 'investments' then
+    insert into public.investments select * from jsonb_populate_recordset(null::public.investments, p_backup->'investments');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('investments', v_n);
+
+  delete from public.dividends;
+  if p_backup ? 'dividends' then
+    insert into public.dividends select * from jsonb_populate_recordset(null::public.dividends, p_backup->'dividends');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('dividends', v_n);
+
+  delete from public.notes;
+  if p_backup ? 'notes' then
+    insert into public.notes select * from jsonb_populate_recordset(null::public.notes, p_backup->'notes');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('notes', v_n);
+
+  delete from public.special_days;
+  if p_backup ? 'special_days' then
+    insert into public.special_days select * from jsonb_populate_recordset(null::public.special_days, p_backup->'special_days');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('special_days', v_n);
+
+  delete from public.market_analysis;
+  if p_backup ? 'market_analysis' then
+    insert into public.market_analysis select * from jsonb_populate_recordset(null::public.market_analysis, p_backup->'market_analysis');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('market_analysis', v_n);
+
+  delete from public.share_prices;
+  if p_backup ? 'share_prices' then
+    insert into public.share_prices select * from jsonb_populate_recordset(null::public.share_prices, p_backup->'share_prices');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('share_prices', v_n);
+
+  delete from public.market_history;
+  if p_backup ? 'market_history' then
+    insert into public.market_history select * from jsonb_populate_recordset(null::public.market_history, p_backup->'market_history');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('market_history', v_n);
+
+  delete from public.accounts;
+  if p_backup ? 'accounts' then
+    insert into public.accounts select * from jsonb_populate_recordset(null::public.accounts, p_backup->'accounts');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('accounts', v_n);
+
+  delete from public.categories;
+  if p_backup ? 'categories' then
+    insert into public.categories select * from jsonb_populate_recordset(null::public.categories, p_backup->'categories');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('categories', v_n);
+
+  -- Settings: FULL replace (Gemini Fix 4). The old code only upserted keys
+  -- present in the backup, leaving stale keys behind. Delete all first,
+  -- then insert the backup's settings.
+  delete from public.settings;
+  if p_backup ? 'settings' and jsonb_typeof(p_backup->'settings') = 'object' then
+    insert into public.settings (key, value)
+    select k, v from jsonb_each_text(p_backup->'settings') as t(k, v);
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('settings', v_n);
+
+  return jsonb_build_object('ok', true, 'restored', v_counts);
+end;
+$$;
+
+revoke all on function public.restore_backup(jsonb) from public, anon;
+grant execute on function public.restore_backup(jsonb) to authenticated;
+
+-- ================= B9 (Claude, 11 Dec 2026): receipts bucket private =================
+-- Receipt photos were in a PUBLIC bucket: anyone with the link could open
+-- them. Make the bucket private and allow only the admin to read/upload.
+-- The frontend now stores only the storage path and opens photos through
+-- a short-lived signed URL (openReceipt in app/index.html).
+update storage.buckets set public = false where id = 'receipts';
+
+drop policy if exists "Admin receipts read" on storage.objects;
+create policy "Admin receipts read" on storage.objects
+  for select using (bucket_id = 'receipts' and (auth.jwt() ->> 'email') = 'itsmbillah@gmail.com');
+drop policy if exists "Admin receipts upload" on storage.objects;
+create policy "Admin receipts upload" on storage.objects
+  for insert with check (bucket_id = 'receipts' and (auth.jwt() ->> 'email') = 'itsmbillah@gmail.com');
+drop policy if exists "Admin receipts delete" on storage.objects;
+create policy "Admin receipts delete" on storage.objects
+  for delete using (bucket_id = 'receipts' and (auth.jwt() ->> 'email') = 'itsmbillah@gmail.com');
