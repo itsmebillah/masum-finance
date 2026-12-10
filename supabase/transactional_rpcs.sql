@@ -27,6 +27,12 @@ declare
   v_id uuid;
   v_new_bal numeric(12,2);
 begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
   if p_date is null then
     raise exception 'Date is required';
   end if;
@@ -93,6 +99,12 @@ declare
   v_id uuid;
   v_new_bal numeric(12,2);
 begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
   if p_date is null then
     raise exception 'Date is required';
   end if;
@@ -101,16 +113,6 @@ begin
   end if;
   if v_cat = '' then
     raise exception 'Income category is required';
-  end if;
-  -- Validate category exists in categories (kind = 'income') OR historical income rows
-  if not exists (
-    select 1 from public.categories
-    where lower(name) = lower(v_cat) and kind = 'income'
-  ) and not exists (
-    select 1 from public.income
-    where lower(category) = lower(v_cat)
-  ) then
-    raise exception 'Income category not found: %', v_cat;
   end if;
   if not exists (
     select 1 from public.accounts where name = p_account
@@ -160,6 +162,12 @@ declare
   v_from_bal numeric(12,2);
   v_to_bal numeric(12,2);
 begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
   if p_date is null then
     raise exception 'Date is required';
   end if;
@@ -228,6 +236,12 @@ declare
   v_id uuid;
   v_new_bal numeric(12,2);
 begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
   if p_date is null then
     raise exception 'Date is required';
   end if;
@@ -308,6 +322,12 @@ declare
   v_id uuid;
   v_new_bal numeric(12,2);
 begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
   if p_date is null then
     raise exception 'Date is required';
   end if;

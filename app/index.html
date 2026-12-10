@@ -15,10 +15,10 @@
 <style>
 :root{
   --navy:#0f2a43; --navy2:#16395c; --teal:#14919b; --teal-d:#0e7c86;
-  --amber:#f2a33c; --gold:#f2a33c; --gold2:#f7c948;
+  --amber:#f2a33c; --gold2:#f7c948;
   --coral:#e4572e; --green:#1f9d63; --red:#d64545;
   --purple:#6c5ce7; --pink:#e84393; --blue:#2f80ed; --bg:#eef1f5;
-  --card:#ffffff; --ink:#1c2733; --text:#1c2733; --muted:#6b7a8a; --line:#e3e8ee; --border:#e3e8ee;
+  --card:#ffffff; --ink:#1c2733; --muted:#6b7a8a; --line:#e3e8ee;
   --amber2:#f59e0b; --blue2:#1e88e5;
 }
 *{box-sizing:border-box}
@@ -97,6 +97,7 @@ button.refresh:disabled{opacity:.6;cursor:default}
 .kpi.v-green .k-value{color:var(--green)} .kpi.v-red .k-value{color:var(--red)}
 .kpi .k-label{font-size:12.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:700}
 .kpi .k-value{font-size:30px;font-weight:800;margin-top:6px;letter-spacing:.2px;overflow-wrap:anywhere}
+.kpis.six .kpi .k-value{font-size:clamp(20px, 1.9vw, 25px)}
 .kpi .k-hint{font-size:12.5px;color:var(--muted);margin-top:4px}
 .kpi .k-tap{font-size:11px;color:var(--teal);font-weight:700;margin-top:6px}
 .card{background:var(--card);border-radius:16px;padding:20px 22px;box-shadow:0 2px 10px rgba(15,42,67,.08);min-width:0;margin-bottom:16px}
@@ -146,7 +147,7 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
 .slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
 .switch input:checked + .slider{background:var(--teal)}
 .switch input:checked + .slider:before{transform:translateX(20px)}
-.fab{position:fixed;right:16px;bottom:100px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--gold);color:#231600;font-size:32px;font-weight:800;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.fab{position:fixed;right:16px;bottom:100px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--amber);color:#231600;font-size:32px;font-weight:800;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.35)}
 .fab:active{transform:scale(.94)}
 .pick-btn{display:block;width:100%;text-align:left;padding:13px 14px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;font-weight:700;color:var(--ink)}
 .pick-btn:active{background:#f4f6f9}
@@ -204,7 +205,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
 .pt-change.up{color:var(--green);background:#e3f5ec;border-color:#bce6d0}
 .pt-change.dn{color:var(--red);background:#fdeaea;border-color:#f5c2c0}
 .pt-svg-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.pt-svg{width:100%;min-width:340px;height:175px;display:block}
+.pt-svg{width:100%;min-width:520px;height:185px;display:block}
 .pt-note{font-size:12px;color:var(--muted);margin:6px 0 12px}
 /* tappable rows/pills: everything shows details on tap */
 .tap-row{cursor:pointer}
@@ -242,6 +243,7 @@ tr.tap-row:hover td{background:#f7f9fb}
   /* Gemini audit 3.1: when the ticker is visible, raise the gold + FAB so its
      bottom does not overlap the right end of the ticker pill on mobile. */
   body.has-ticker .fab{bottom:calc(112px + env(safe-area-inset-bottom))}
+  body.has-ticker .fabmenu{bottom:calc(182px + env(safe-area-inset-bottom))}
   .wrap{padding-bottom:110px}
   body.has-ticker .wrap{padding-bottom:150px}
   footer{padding-bottom:70px}
@@ -260,7 +262,7 @@ tr.tap-row:hover td{background:#f7f9fb}
     <button id="loginBtn">Login</button>
     <div id="loginErr"></div>
     <p style="font-size:12px;text-align:center">First time: create an account below with your email, then log in.</p>
-    <button id="signupBtn" style="background:#fff;color:var(--navy);border:1px solid var(--border);margin-top:8px">Create Account</button>
+    <button id="signupBtn" style="background:#fff;color:var(--navy);border:1px solid var(--line);margin-top:8px">Create Account</button>
   </div>
 </div>
 
@@ -386,7 +388,6 @@ tr.tap-row:hover td{background:#f7f9fb}
 /* ================= utils ================= */
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
-const bn = n => String(n);
 const fmt = n => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmt0 = n => Math.round(Number(n)||0).toLocaleString('en-US');
 const round2 = n => Math.round((Number(n)||0)*100)/100;
@@ -654,7 +655,7 @@ function compute(){
   let budgetHist = {};
   try{ budgetHist = JSON.parse(settingsGet('budget_history','{}')||'{}'); }catch(e){ budgetHist = {}; }
   const carryMonths = S.months.filter(k=>S.expenses.some(r=>String(r.date||'').slice(0,7)===k)).map(k=>{
-    const spent = round2(S.expenses.filter(r=>String(r.date||'').slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0));
+    const spent = round2(S.expenses.filter(r=>!r.is_one_time && String(r.date||'').slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0));
     const b = Number(budgetHist[k])>0 ? Number(budgetHist[k]) : budgetTotal;
     return {month:k, budget:b, spent, carry:round2(b-spent), isCurrent:k===curKey};
   });
@@ -672,7 +673,7 @@ function kpiCard(id, label, value, hint, tap, cls){
 }
 function renderAll(){
   const C = compute();
-  const now = todayDhaka();
+  const now = new Date();
   $('#updatedAt').textContent = dMon(now) + ', ' + now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Dhaka'});
   renderBanner(C);
   renderSpecial(C);
@@ -698,7 +699,7 @@ function renderAll(){
   $('#allTimeKpis').innerHTML = at;
   // budget card
   $('#paceBox').innerHTML = C.paceAlerts.length
-    ? '<div class="pace-box"><b>Pace Warning</b><br>'+C.paceAlerts.map(a=>esc(a.category)+': '+bn(fmt(a.spent))+' Taka spent of '+bn(fmt(a.budget))+' Taka budget, in just '+bn(a.daysElapsed)+' days, '+bn(a.pct)+'% used. At this pace it will be '+bn(fmt(a.projected))+' Taka by month end.').join('<br>')+'</div>' : '';
+    ? '<div class="pace-box"><b>Pace Warning</b><br>'+C.paceAlerts.map(a=>esc(a.category)+': '+String(fmt(a.spent))+' Taka spent of '+String(fmt(a.budget))+' Taka budget, in just '+String(a.daysElapsed)+' days, '+String(a.pct)+'% used. At this pace it will be '+String(fmt(a.projected))+' Taka by month end.').join('<br>')+'</div>' : '';
   $('#budgetBars').innerHTML = Object.entries(C.perCat).map(([name,c])=>{
     const pct = c.budget>0 ? Math.min(100, Math.round(c.spent/c.budget*100)) : 0;
     const over = c.budget>0 && c.spent>c.budget;
@@ -738,24 +739,25 @@ function renderBanner(C){
   if(C.paceAlerts.length){
     const a=C.paceAlerts[0];
     cls='warn';
-    msg='Pace warning: '+a.category+' spent '+bn(fmt(a.spent))+' Taka, '+bn(a.pct)+'% of budget used in just '+bn(a.daysElapsed)+' days. At this pace it will be '+bn(fmt(a.projected))+' Taka by month end.';
+    msg='Pace warning: '+a.category+' spent '+String(fmt(a.spent))+' Taka, '+String(a.pct)+'% of budget used in just '+String(a.daysElapsed)+' days. At this pace it will be '+String(fmt(a.projected))+' Taka by month end.';
     btn='View Budget'; act="openKpiModal('budget', compute())";
   } else if(C.daysCover<7){
     cls='warn';
-    msg='Only '+bn(C.daysCover)+' days of donation money left in the fund. Remember to send this month\'s donation from City Bank.';
+    msg='Only '+String(C.daysCover)+' days of donation money left in the fund. Remember to send this month\'s donation from City Bank.';
     btn='View Donation Fund'; act="document.querySelector('#daanStrip').scrollIntoView({behavior:'smooth'})";
-  } else if(nextDiv || (sipIn>=0 && sipIn<=3)){
+  } else if((nextDiv && Math.round((dLocal(nextDiv.payment_date)-dLocal(dstr(t)))/86400000)<=14) || (sipIn>=0 && sipIn<=3)){
     cls='info';
     const divDays = nextDiv ? Math.round((dLocal(nextDiv.payment_date)-dLocal(dstr(t)))/86400000) : 999;
-    if(nextDiv && divDays<=14 && divDays<=sipIn){
-      msg=nextDiv.company+' dividend of '+bn(fmt(nextDiv.amount))+' Taka coming '+(divDays<=0?'today':bn(divDays)+' days later')+'.';
+    const sipSoon = (sipIn>=0 && sipIn<=3);
+    if(nextDiv && divDays<=14 && (!sipSoon || divDays<=sipIn)){
+      msg=nextDiv.company+' dividend of '+String(fmt(nextDiv.amount))+' Taka coming '+(divDays<=0?'today':String(divDays)+' days later')+'.';
     } else {
-      msg='SIP coming on the '+bn(sipDay)+'th, '+bn(fmt(sipAmt))+' Taka will go to '+esc(sipFund)+'.';
+      msg='SIP coming on the '+String(sipDay)+'th, '+String(fmt(sipAmt))+' Taka will go to '+esc(sipFund)+'.';
     }
     btn='View Upcoming'; act="switchTab('invest')";
   } else {
     cls='';
-    msg='All on track. Savings so far this month: '+bn(fmt(C.savingsM))+' Taka.';
+    msg='All on track. Savings so far this month: '+String(fmt(C.savingsM))+' Taka.';
     btn='View Budget'; act="openKpiModal('budget', compute())";
   }
   el.innerHTML = '<div class="banner '+cls+'"><div class="b-text">'+msg+'</div><div class="b-btns"><button onclick="'+act+'">'+btn+'</button><button onclick="openTodayModal()">Today\'s Expense</button></div></div>';
@@ -813,7 +815,7 @@ function renderAccounts(C){
 }
 function txRow(r, type, idx){
   const badge = type==='Income'?'<span class="badge inc">Income</span>':type==='Expense'?'<span class="badge exp">Expense</span>':'<span class="badge inv">Invest</span>';
-  const docUrl = r.doc_url || (/^https?:\/\//.test(String(r.note||'').trim()) ? String(r.note).trim() : '');
+  const docUrl = (/^https?:\/\//i.test(String(r.doc_url||'').trim()) ? String(r.doc_url).trim() : '') || (/^https?:\/\//.test(String(r.note||'').trim()) ? String(r.note).trim() : '');
   const doc = docUrl ? ' <a class="doc" href="'+esc(docUrl)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Photo</a>' : '';
   return '<tr class="tap-row" onclick="openTxModal('+idx+')"><td>'+esc(dMon(new Date(r.date)))+'</td><td>'+badge+'</td><td>'+esc(r.category||'')+'</td><td>'+esc(r.details||'')+doc+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td></tr>';
 }
@@ -822,7 +824,7 @@ function renderRecent(C){
     ...S.income.map(r=>({...r,_t:'Income'})),
     ...S.expenses.map(r=>({...r,_t:'Expense'})),
     ...S.investTx.map(r=>({...r,_t:'Invest'}))
-  ].sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,12);
+  ].sort((a,b)=>String(b.date).localeCompare(String(a.date)) || String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,12);
   LAST_RECENT = all;
   $('#recentTx').innerHTML = all.length
     ? '<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="num">Amount</th></tr>'+all.map((r,i)=>txRow(r,r._t,i)).join('')+'</table></div>'
@@ -897,7 +899,7 @@ function renderInvestTab(C){
   const diff = round2(lastPt.total - firstPt.total);
   const diffPct = firstPt.total > 0 ? (Math.round((diff / firstPt.total) * 10000) / 100).toFixed(2) : '0.00';
   const sign = diff >= 0 ? '+' : '-';
-  const W = 560, H = 175, padL = 36, padR = 36, padT = 26, padB = 30;
+  const W = 600, H = 185, padL = 48, padR = 54, padT = 28, padB = 32;
   const vals = pts.map(p => p.total);
   const minV = Math.min(...vals), maxV = Math.max(...vals);
   const spanV = (maxV - minV) || 1;
@@ -939,7 +941,8 @@ function renderInvestTab(C){
   $('#comingUp').innerHTML = up;
 }
 function renderLoans(C){
-  const docFor = name => { const rows=S.loans.filter(l=>l.person===name&&l.doc_url).sort((a,b)=>String(b.date).localeCompare(String(a.date))); return rows.length?rows[0].doc_url:null; };
+  const norm = s => String(s||'').trim().toLowerCase();
+  const docFor = name => { const k=norm(name); const rows=S.loans.filter(l=>norm(l.person)===k&&/^https?:\/\//i.test(String(l.doc_url||'').trim())).sort((a,b)=>String(b.date).localeCompare(String(a.date))); return rows.length?rows[0].doc_url:null; };
   const list = arr => arr.length ? arr.map(p=>{ const doc=docFor(p.name); return '<div class="pill tap" data-person="'+esc(p.name)+'" onclick="openPersonModal(this.dataset.person)"><span>'+esc(p.name)+(doc?' <a class="doc" href="'+esc(doc)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">Photo</a>':'')+'</span><b>'+fmt(p.amount)+'</b></div>'; }).join('') : '<div class="empty">Nobody.</div>';
   $('#owedList').innerHTML = list(C.owedList) + (C.owedList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.owedTotal)+'</b></div>':'');
   $('#oweList').innerHTML = list(C.oweList) + (C.oweList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.oweTotal)+'</b></div><div class="note">Net: '+(C.netOwe>0?'you owe '+fmt(C.netOwe):'you are owed '+fmt(Math.abs(C.netOwe)))+'</div><div class="note">Loan movements this month are tracked in the Loan section.</div>':'');
@@ -1045,7 +1048,7 @@ function computeTicker(C){
   const sipDay = Number(settingsGet('sip_day','15'))||15;
   const sipAmt = Number(settingsGet('sip_amount','2000'))||2000;
   const sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
-  const paidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===today.slice(0,7));
+  const paidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===today.slice(0,7) && /sip|shanta/i.test((r.category||'')+' '+(r.details||'')));
   if(!paidThisMonth){
     let sd = new Date(t.getFullYear(), t.getMonth(), sipDay);
     if(dstr(sd)<today) sd = new Date(t.getFullYear(), t.getMonth()+1, sipDay);
@@ -1261,11 +1264,13 @@ function openHoldingModal(name){
   openModal(h);
 }
 function openPersonModal(name){
-  const p = S.loanPeople.find(x=>x.name===name);
-  const rows = S.loans.filter(l=>l.person===name).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const k = String(name||'').trim().toLowerCase();
+  const norm = s => String(s||'').trim().toLowerCase();
+  const p = S.loanPeople.find(x=>norm(x.name)===k);
+  const rows = S.loans.filter(l=>norm(l.person)===k).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const b = {owedToYou:0, youOwe:0};
   if(p){ b.owedToYou=Number(p.opening_owed_to_you||0); b.youOwe=Number(p.opening_you_owe||0); }
-  S.loans.filter(l=>l.person===name).forEach(l=>{ const amt=Number(l.amount||0), t=String(l.type||'').toLowerCase();
+  rows.forEach(l=>{ const amt=Number(l.amount||0), t=String(l.type||'').toLowerCase();
     if(t==='lent') b.owedToYou=round2(b.owedToYou+amt);
     else if(t==='received back') b.owedToYou=round2(b.owedToYou-amt);
     else if(t==='borrowed') b.youOwe=round2(b.youOwe+amt);
@@ -1275,7 +1280,7 @@ function openPersonModal(name){
     +'<div class="pill"><span>They owe you</span><b>'+fmt(b.owedToYou)+'</b></div>'
     +'<div class="pill"><span>You owe them</span><b>'+fmt(b.youOwe)+'</b></div>'
     +'<h3>All movements ('+rows.length+')</h3>'
-    +(rows.length?'<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>'+rows.map(l=>'<tr><td>'+esc(dMon(new Date(l.date)))+'</td><td>'+esc(l.type)+(l.note?' · '+esc(l.note):'')+(l.doc_url?' <a class="doc" href="'+esc(l.doc_url)+'" target="_blank" rel="noopener">Photo</a>':'')+'</td><td class="num"><b>'+fmt(l.amount)+'</b></td></tr>').join('')+'</table></div>':'<div class="empty">No loan movements recorded.</div>');
+    +(rows.length?'<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>'+rows.map(l=>'<tr><td>'+esc(dMon(new Date(l.date)))+'</td><td>'+esc(l.type)+(l.note?' · '+esc(l.note):'')+(/^https?:\/\//i.test(String(l.doc_url||'').trim())?' <a class="doc" href="'+esc(l.doc_url)+'" target="_blank" rel="noopener">Photo</a>':'')+'</td><td class="num"><b>'+fmt(l.amount)+'</b></td></tr>').join('')+'</table></div>':'<div class="empty">No loan movements recorded.</div>');
   openModal(h);
 }
 function openDividendModal(company){
@@ -1320,7 +1325,7 @@ function openMonthModal(key){
 function openSipModal(){
   const sip = S.investments.find(x=>/shanta/i.test(x.name||'')) || {};
   const sipDay=Number(settingsGet('sip_day','15'))||15, sipAmt=Number(settingsGet('sip_amount','2000'))||2000, sipFund=settingsGet('sip_fund','Shanta Amanah Shariah Fund');
-  const paidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===monthKey(todayDhaka()));
+  const paidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===monthKey(todayDhaka()) && /sip|shanta/i.test((r.category||'')+' '+(r.details||'')));
   const t=todayDhaka();
   let next = new Date(t.getFullYear(), t.getMonth(), sipDay);
   if(dstr(next)<dstr(t)) next = new Date(t.getFullYear(), t.getMonth()+1, sipDay);
@@ -1367,7 +1372,7 @@ function openTxModal(i){
     +'<div class="pill"><span>Amount</span><b>'+sign+fmt(r.amount)+'</b></div>'
     +(r.account?'<div class="pill"><span>Account</span><b>'+esc(r.account)+'</b></div>':'')
     +(r.payment_method?'<div class="pill"><span>Payment method</span><b>'+esc(r.payment_method)+'</b></div>':'');
-  const docUrl = r.doc_url || (/^https?:\/\//.test(String(r.note||'').trim()) ? String(r.note).trim() : '');
+  const docUrl = (/^https?:\/\//i.test(String(r.doc_url||'').trim()) ? String(r.doc_url).trim() : '') || (/^https?:\/\//.test(String(r.note||'').trim()) ? String(r.note).trim() : '');
   if(docUrl) h+='<div class="pill"><span>Receipt photo</span><b><a class="doc" href="'+esc(docUrl)+'" target="_blank" rel="noopener">Open photo</a></b></div>';
   if(r.note && !/^https?:\/\//.test(String(r.note).trim())) h+='<div class="note">'+esc(r.note)+'</div>';
   openModal(h);
@@ -1387,7 +1392,7 @@ function openTodayModal(){
   const exp = S.expenses.filter(r=>r.date===today);
   const ti = round2(inc.reduce((a,r)=>a+Number(r.amount||0),0));
   const te = round2(exp.reduce((a,r)=>a+Number(r.amount||0),0));
-  let h='<h2>Today\'s Expense ('+dMon(todayDhaka())+')</h2>'
+  let h='<h2>Today\'s Expense ('+dMon(new Date())+')</h2>'
     +'<span class="daan-pill">Today\'s Income<b>'+fmt(ti)+'</b></span>'
     +'<span class="daan-pill">Today\'s Expense<b>'+fmt(te)+'</b></span>'
     +'<span class="daan-pill">Today\'s Savings<b>'+fmt(round2(ti-te))+'</b></span>';
@@ -1678,10 +1683,13 @@ function updateSalaryDaanPreview(){
   prev.textContent = sal>0 ? 'Monthly Daan (5% of salary): '+fmt(round2(sal*0.05))+' Taka.' : 'Enter your monthly salary to see the Daan amount.';
 }
 async function saveSalary(){
+  const btn = $('#saveSalaryBtn');
+  if(btn) btn.disabled = true;
   const inp = $('#salaryInput');
   const sal = round2(Number(inp && inp.value)||0);
-  if(!(sal>0)){ toast('Please enter a valid salary amount.'); return; }
+  if(!(sal>0)){ toast('Please enter a valid salary amount.'); if(btn) btn.disabled = false; return; }
   const { error } = await sb.from('settings').upsert({key:'salary', value:String(sal)}, {onConflict:'key'});
+  if(btn) btn.disabled = false;
   if(error){ toast('Failed to save salary: '+error.message); return; }
   S.settings['salary'] = String(sal);
   toast('Salary saved. Monthly Daan is now '+fmt(round2(sal*0.05))+' Taka.');
@@ -1704,13 +1712,15 @@ async function saveBudgetSettings(){
   }catch(e){ console.error('budget_history snapshot failed', e); }
   const ups=[];
   $$('#modalRoot [data-fixed]').forEach(t=>{ ups.push(sb.from('categories').update({is_fixed:t.checked}).eq('id', t.dataset.fixed)); });
-  $$('#modalRoot [data-budget]').forEach(inp=>{ const v=Number(inp.value)||0; ups.push(sb.from('categories').update({monthly_budget:v}).eq('id', inp.dataset.budget)); });
+  $$('#modalRoot [data-budget]').forEach(inp=>{ const v=Math.max(0, Number(inp.value)||0); ups.push(sb.from('categories').update({monthly_budget:v}).eq('id', inp.dataset.budget)); });
   const newName = ($('#newCatName')||{}).value ? $('#newCatName').value.trim() : '';
   if(newName){
-    const nb = Number(($('#newCatBudget')||{}).value)||0;
+    const nb = Math.max(0, Number(($('#newCatBudget')||{}).value)||0);
     ups.push(sb.from('categories').insert({name:newName, monthly_budget:nb, is_fixed:false, kind:'expense', sort_order:99}));
   }
-  await Promise.all(ups);
+  const results = await Promise.all(ups);
+  const failed = results.find(r=>r && r.error);
+  if(failed){ toast('Failed to save: '+failed.error.message); return; }
   closeModal(); toast('Budget settings saved.'); await loadAll();
 }
 /* ================= app settings (report / backup / about) ================= */
@@ -1798,6 +1808,13 @@ function validateBackup(data, tables){
       if(t==='loans' && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || typeof r.person!=='string' || !r.person || typeof r.type!=='string' || !['Lent','Received Back','Borrowed','Repayment'].includes(r.type))) return t+' row '+(i+1)+' needs a valid date, a positive amount, a person and a valid loan type';
       if(t==='daan_fund' && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || !['deposit','donation','fee'].includes(r.type))) return t+' row '+(i+1)+' needs a valid date, a positive amount and a valid daan type';
       if(t==='investments' && (typeof r.symbol!=='string' || !r.symbol || !isNum(Number(r.shares)) || !isNum(Number(r.avg_cost)) || !isNum(Number(r.current_price)))) return t+' row '+(i+1)+' needs a symbol, shares, avg_cost and current_price';
+      if(t==='invest_tx' && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || typeof r.category!=='string' || !r.category)) return t+' row '+(i+1)+' needs a valid date, positive amount and category';
+      if(t==='loan_people' && (typeof r.name!=='string' || !r.name)) return t+' row '+(i+1)+' needs a name';
+      if(t==='categories' && (typeof r.name!=='string' || !r.name)) return t+' row '+(i+1)+' needs a name';
+      if(t==='notes' && (typeof r.title!=='string' || !r.title)) return t+' row '+(i+1)+' needs a title';
+      if(t==='special_days' && (!isDate(r.date) || typeof r.title!=='string' || !r.title)) return t+' row '+(i+1)+' needs a valid date and a title';
+      if(t==='dividends' && (typeof r.company!=='string' || !r.company || !isNum(Number(r.amount)) || Number(r.amount)<=0 || !['upcoming','received'].includes(r.status))) return t+' row '+(i+1)+' needs a company, a positive amount and a valid status';
+      if(t==='market_analysis' && (typeof r.symbol!=='string' || !r.symbol)) return t+' row '+(i+1)+' needs a symbol';
     }
   }
   return null;
@@ -1852,7 +1869,7 @@ function openSettings(){
     +'<h3>Salary & Daan</h3>'
     +'<label>Monthly salary (Taka)</label><input id="salaryInput" type="number" min="0" step="1" value="'+esc(String(Number(settingsGet('salary','28000'))||28000))+'" oninput="updateSalaryDaanPreview()">'
     +'<div class="note" id="salaryDaanPreview"></div>'
-    +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="saveSalary()">Save salary</button>'
+    +'<button class="btn-primary" id="saveSalaryBtn" style="width:100%;margin-bottom:8px" onclick="saveSalary()">Save salary</button>'
     +'<div class="note">The monthly Daan is 5% of your salary. When you change the salary here, the monthly Daan target updates automatically.</div>'
     +'<h3>Data Backup</h3>'
     +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="exportAllData()">Export all data (JSON)</button>'
@@ -1866,6 +1883,7 @@ function openSettings(){
   updateSalaryDaanPreview();
 }
 function openNotes(){
+  editingNoteId = null;
   const q = ($('#noteSearch')?$('#noteSearch').value:'').toLowerCase();
   const list = S.notes.filter(n=>!q || (n.title+' '+n.body).toLowerCase().includes(q));
   openModal('<h2>Important Notes</h2><input id="noteSearch" placeholder="Search..." value="'+esc($('#noteSearch')?$('#noteSearch').value:'')+'" oninput="openNotes()">'
@@ -1876,17 +1894,27 @@ function openNotes(){
   const ns = $('#noteSearch');
   if(ns && q){ ns.focus(); try{ ns.setSelectionRange(ns.value.length, ns.value.length); }catch(e){} }
 }
+let editingNoteId = null;
 async function editNote(id){
   const n = S.notes.find(x=>x.id===id); if(!n) return;
+  editingNoteId = id;
   $('#noteTitle').value=n.title; $('#noteBody').value=n.body;
   $('#noteTitle').scrollIntoView();
 }
 async function saveNote(){
   const title=$('#noteTitle').value.trim(), body=$('#noteBody').value.trim();
   if(!title){ toast('Enter a title.'); return; }
-  const ex = S.notes.find(n=>n.title===title);
-  if(ex) await sb.from('notes').update({body, updated_at:new Date().toISOString()}).eq('id', ex.id);
-  else await sb.from('notes').insert({title, body});
+  let err = null;
+  if(editingNoteId){
+    const r = await sb.from('notes').update({title, body, updated_at:new Date().toISOString()}).eq('id', editingNoteId);
+    err = r.error;
+    editingNoteId = null;
+  } else {
+    const ex = S.notes.find(n=>n.title===title);
+    if(ex){ const r = await sb.from('notes').update({body, updated_at:new Date().toISOString()}).eq('id', ex.id); err = r.error; }
+    else { const r = await sb.from('notes').insert({title, body}); err = r.error; }
+  }
+  if(err){ toast('Failed to save note: '+err.message); return; }
   toast('Note saved.'); await loadAll(); openNotes();
 }
 function openProfile(){
@@ -1904,7 +1932,8 @@ function openProfile(){
 async function saveProfile(){
   const vals = { profile_name:$('#pf_name').value.trim(), profile_dob:$('#pf_dob').value, profile_phone:$('#pf_phone').value.trim(), profile_email:$('#pf_email').value.trim() };
   for(const [k,v] of Object.entries(vals)){
-    await sb.from('settings').upsert({key:k, value:v}, {onConflict:'key'});
+    const { error } = await sb.from('settings').upsert({key:k, value:v}, {onConflict:'key'});
+    if(error){ toast('Failed to save profile: '+error.message); return; }
   }
   toast('Profile saved.'); closeModal(); await loadAll();
 }
