@@ -199,6 +199,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
 .chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .chart-col .cb{flex:1;max-width:44px;border-radius:5px 5px 0 0}
 .chart-col .cl{text-align:center;font-size:12px;color:var(--muted);line-height:1.25}
+.pt-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.pt-change{font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f7f9fb;border:1px solid var(--line)}
+.pt-change.up{color:var(--green);background:#e3f5ec;border-color:#bce6d0}
+.pt-change.dn{color:var(--red);background:#fdeaea;border-color:#f5c2c0}
+.pt-svg-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pt-svg{width:100%;min-width:340px;height:175px;display:block}
+.pt-note{font-size:12px;color:var(--muted);margin:6px 0 12px}
 /* tappable rows/pills: everything shows details on tap */
 .tap-row{cursor:pointer}
 .bar-row.tap-row:hover .bar-track, .acct-bar.tap-row:hover .a-track{background:#dbe3ea}
@@ -838,6 +845,19 @@ function renderDaan(C){
     '<div class="pill"><span>Total donated</span><b>'+fmt(C.daanAutoTotal + C.daanGiven)+'</b></div>';
   $('#daanCard').onclick = ()=>openKpiModal('daan', C);
 }
+// Portfolio Value Trend (Gemini-built, verified 10 Dec 2026): 7 real recorded points
+// from migration/price-history.json (30 Nov - 9 Dec 2026). Missing dates have no
+// data and are never invented or interpolated. The live point is computed at
+// runtime from S.investments.
+const PRICE_HISTORY = [
+  { date: '2026-11-30', shares: 5528.30, shanta: 7993.39, total: 13521.69 },
+  { date: '2026-12-01', shares: 5528.30, shanta: 7988.91, total: 13517.21 },
+  { date: '2026-12-03', shares: 5540.10, shanta: 7982.95, total: 13523.05 },
+  { date: '2026-12-06', shares: 5545.20, shanta: 7982.95, total: 13528.15 },
+  { date: '2026-12-07', shares: 5539.10, shanta: 7968.03, total: 13507.13 },
+  { date: '2026-12-08', shares: 5537.10, shanta: 7973.99, total: 13511.09 },
+  { date: '2026-12-09', shares: 5570.90, shanta: 7974.74, total: 13545.64 }
+];
 function renderInvestTab(C){
   const gain = round2(C.invVal-C.invCost);
   const pct = C.invCost>0 ? Math.round(gain/C.invCost*1000)/10 : 0;
@@ -860,7 +880,58 @@ function renderInvestTab(C){
     + S.investments.map(s=>{ const cost=round2(Number(s.shares||0)*Number(s.avg_cost||0)), val=round2(Number(s.shares||0)*Number(s.current_price||0)); return '<tr class="tap-row" data-inv="'+esc(s.name)+'" onclick="openHoldingModal(this.dataset.inv)"><td>'+esc(s.name)+'</td><td class="num">'+fmt(s.shares)+'</td><td class="num">'+fmt(s.avg_cost)+'</td><td class="num">'+fmt(cost)+'</td><td class="num">'+fmt(s.current_price)+'</td><td class="num">'+fmt(val)+'</td><td class="num">'+fmt(val-cost)+'</td></tr>'; }).join('')
     + '<tr><td><b>Total active</b></td><td></td><td></td><td class="num"><b>'+fmt(C.invCost)+'</b></td><td></td><td class="num"><b>'+fmt(C.invVal)+'</b></td><td class="num"><b>'+fmt(gain)+'</b></td></tr></table></div>'
     : '<div class="empty">Holding data not migrated yet.</div>';
-  $('#portfolioTrend').innerHTML = '<div class="empty">Portfolio trend coming in Phase 3 (after Price History migration).</div>';
+  const pts = PRICE_HISTORY.map(p => ({ ...p, isLive: false }));
+  if (S.investments && S.investments.length) {
+    const shantaVal = round2(S.investments.filter(x => /shanta/i.test(x.name || '')).reduce((a, x) => a + Number(x.shares || 0) * Number(x.current_price || 0), 0));
+    const sharesVal = round2(S.investments.filter(x => !/shanta/i.test(x.name || '')).reduce((a, x) => a + Number(x.shares || 0) * Number(x.current_price || 0), 0));
+    const liveTotal = round2(sharesVal + shantaVal);
+    if (liveTotal > 0) {
+      const todayKey = dstr(todayDhaka());
+      const livePt = { date: todayKey, shares: sharesVal, shanta: shantaVal, total: liveTotal, isLive: true };
+      const idx = pts.findIndex(p => p.date === todayKey);
+      if (idx >= 0) pts[idx] = livePt;
+      else pts.push(livePt);
+    }
+  }
+  const firstPt = pts[0], lastPt = pts[pts.length - 1];
+  const diff = round2(lastPt.total - firstPt.total);
+  const diffPct = firstPt.total > 0 ? (Math.round((diff / firstPt.total) * 10000) / 100).toFixed(2) : '0.00';
+  const sign = diff >= 0 ? '+' : '-';
+  const W = 560, H = 175, padL = 36, padR = 36, padT = 26, padB = 30;
+  const vals = pts.map(p => p.total);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  const spanV = (maxV - minV) || 1;
+  const stepX = pts.length > 1 ? (W - padL - padR) / (pts.length - 1) : 0;
+  const coords = pts.map((p, i) => ({
+    x: round2(padL + i * stepX),
+    y: round2(padT + (1 - (p.total - minV) / spanV) * (H - padT - padB)),
+    pt: p
+  }));
+  const poly = coords.map(c => c.x + ',' + c.y).join(' ');
+  const hasLive = pts.some(p => p.isLive);
+  const noteTxt = hasLive
+    ? '7 recorded points (30 Nov - 9 Dec 2026) plus today\'s live value. Missing dates have no data and are not shown.'
+    : '7 recorded points (30 Nov - 9 Dec 2026). Missing dates have no data and are not shown.';
+  const svgHtml = '<div class="pt-svg-wrap"><svg class="pt-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">'
+    + '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="var(--line)" stroke-width="1"/>'
+    + '<polyline fill="none" stroke="var(--teal)" stroke-width="2.5" points="' + poly + '"/>'
+    + coords.map(c => {
+        const dt = shortDate(c.pt.date) + (c.pt.isLive ? ' (Live)' : '');
+        const col = c.pt.isLive ? 'var(--amber)' : 'var(--teal)';
+        return '<circle cx="' + c.x + '" cy="' + c.y + '" r="4.5" fill="' + col + '" stroke="#fff" stroke-width="1.5"/>'
+          + '<text x="' + c.x + '" y="' + (c.y - 9) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">' + fmt(c.pt.total) + '</text>'
+          + '<text x="' + c.x + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + esc(dt) + '</text>';
+      }).join('')
+    + '</svg></div>';
+  const tblHtml = '<div class="table-wrap"><table><tr><th>Date</th><th class="num">Shares</th><th class="num">Shanta</th><th class="num">Total</th></tr>'
+    + pts.slice().reverse().map(p => '<tr><td>' + esc(shortDate(p.date)) + (p.isLive ? ' <span class="badge inv">Live</span>' : '') + '</td><td class="num">' + fmt(p.shares) + '</td><td class="num">' + fmt(p.shanta) + '</td><td class="num"><b>' + fmt(p.total) + '</b></td></tr>').join('')
+    + '</table></div>';
+  $('#portfolioTrend').innerHTML =
+    '<div class="pt-head"><span class="note" style="margin:0">' + esc(shortDate(firstPt.date)) + ' to ' + esc(shortDate(lastPt.date)) + '</span>'
+    + '<span class="pt-change ' + (diff >= 0 ? 'up' : 'dn') + '">' + sign + fmt(Math.abs(diff)) + ' BDT (' + sign + Math.abs(Number(diffPct)).toFixed(2) + '%)</span></div>'
+    + svgHtml
+    + '<div class="pt-note">' + esc(noteTxt) + '</div>'
+    + tblHtml;
   const sipDay = Number(settingsGet('sip_day','15'))||15, sipAmt = Number(settingsGet('sip_amount','2000'))||2000, sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
   let up = C.upcomingDivs.map(d=>'<div class="pill tap" data-co="'+esc(d.company)+'" onclick="openDividendModal(this.dataset.co)"><span>Dividend: '+esc(d.company)+'</span><b>'+fmt(d.amount)+' on '+esc(d.payment_date)+'</b></div>').join('');
   up += '<div class="pill tap" onclick="openSipModal()"><span>SIP: '+esc(sipFund)+'</span><b>'+fmt(sipAmt)+' on the '+sipDay+'th</b></div>';
