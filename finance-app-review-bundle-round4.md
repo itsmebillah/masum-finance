@@ -1,0 +1,3178 @@
+# Masum Finance — Round 4 Review Bundle (fixes verification)
+
+Repo: itsmebillah/masum-finance (branch main)
+Live app: https://masum-finance.pages.dev/
+Date: 11 December 2026 (updated with GPT Round 4 follow-ups, Claude SQL verification, UI changes and 6 Dec prices)
+
+## What this round is
+
+This is a VERIFICATION review. Three independent reviews found 24 unique bugs
+(Gemini Round 3, Claude Round 1, GPT Round 2). All 24 were fixed in commit
+736b629. GPT's Round 4 verification then found 7 follow-up issues (1 High
+regression, 2 Medium, 4 Low) which are also fixed in this bundle.
+
+## The 24 fixes + 7 follow-ups to verify
+
+- B1/F03 — Silent load errors + no pagination (loadTable paginated 1000, throws on error, S.loaded flag, load error banner, export guard, submitEntry reload guard)
+- Gemini Bug 1 / Claude B7 — Account bars empty (.a-fill display:block)
+- Gemini Bug 3 — Turnover "mn," prefix removed
+- Gemini Bug 4 — Menu/close icons now inline SVG + flex centering
+- Gemini Bug 5 — Ticker overlaps footer on desktop (body.has-ticker padding at all widths)
+- Gemini mobile — Account bar widths on 375px (a-name 115px, a-val 88px)
+- Claude B8 — XSS in banner (esc(a.category), esc(nextDiv.company))
+- Claude B10 — Create Account button removed (button, helper text, doSignup, onclick). NOTE: also disable new signups in Supabase Auth dashboard.
+- Claude B11 — Banner "All on track" while over budget (budgetRemaining < 0 branch)
+- Claude B13 — doLogout closes modal; csvCell formula injection guard; buildMonths preserves selected month
+- GPT F08 — Month selector now includes transfers, loans, daan
+- GPT F06 — Loan opening balances accumulate (no overwrite on duplicate normalized names)
+- GPT F09 — Dividend filter uses status only (no company-wide hiding)
+- GPT F10 — Null price/cost flagged as priceMissing, excluded from value (not treated as zero)
+- GPT F11 — "All Time Balance" renamed to "All-Time Cash Flow" (KPI + modal, with explanation)
+- GPT F07 — Investment validator allows NULL symbol/avg_cost/current_price (matches schema)
+- Claude B5 — Loan over-repayment guard (add_loan RPC rejects Received Back/Repayment above outstanding)
+- Claude B6 — Daily Spendable / carry-over / past months (carry-over minus sign on card; past months use budget_history; Daily Spendable excludes fixed one-time categories ONLY if Masum agrees — his "full totals" rule)
+- Claude B4 / GPT F04 / Gemini Fix 4 — Atomic backup restore RPC + settings error check + empty-core-table guard + include share_prices + market_history in export/restore
+- Claude B2 — Daan deposit double-credit (add from_account to add_daan RPC + frontend + Edge Function; debit source, credit City Bank)
+- Claude B3 / GPT F12 — Auto-daan scheduled vs actual separated (labels say "scheduled", pending shown, daysCover from balance minus pending, "Total donated" counts only recorded donations). Stored City Bank balance NOT changed (it is the reconciled figure).
+- Claude B9 — Receipt photos public (signed-URL click handling + make receipts bucket private + admin-only storage policy)
+- Claude B12 / GPT F05 — API idempotency (is_one_time "false" string fix in Edge Function; api_requests table + request_id dedup; generic error message; rate limiting note)
+- Gemini Fix 4 (settings) — DONE via B4: restore_backup RPC fully replaces settings atomically (delete all + insert), so the ignored upsert error and stale keys are gone
+- **R1 (High regression, B9):** New receipt photos never rendered. uploadEntryImage() returns a raw path, but txRow/docFor/openPersonModal/openTxModal required an http(s) URL. Added docRef(r) helper (accepts http(s) URL or safe relative path), rewrote openReceipt() to open external https links directly and signed URLs for paths, replaced all 4 render-site checks with docRef().
+- **R2 (Medium, B5):** add_loan guard broke on duplicate-case loan_people rows (GROUP BY returned multiple rows, SELECT INTO silently took the first) and lacked locking. Rewrote with subqueries (sum openings + movements by lower(name)) and `FOR UPDATE` lock on the person's rows.
+- **R3 (Medium, B2):** add_daan locked City Bank first, add_transfer locks alphabetically (deadlock risk). Now locks alphabetically in add_daan too, and returns from_account/from_balance; frontend syncs the source balance locally.
+- **R4 (Low, B4):** restore_backup `p_backup ? 'X'` is true even when the value is null, and jsonb_populate_recordset throws on null. All 14 table guards now require jsonb_typeof(p_backup->'X') = 'array'.
+- **R5 (Low, B12):** API idempotency race — two parallel retries could both pass the lookup before either stored. Edge Function now claims the request_id FIRST with a pending row (unique PK); only the claimer proceeds, the other gets the stored response or a 409. Claim released on failure so a retry can proceed.
+- **R6 (Low, F10):** Holdings table (invval + invval2 modals) showed 0.00 for a missing price. Now shows "Price missing" instead.
+- **R7 (Low, B13):** csvCell formula guard now also prefixes cells starting with tab or carriage-return.
+- **Post-Round-4 UI (Masum, 11 Dec 2026):** NET Loan card no longer shows + / - sign (colour + subtitle show direction; modal keeps signs). Carry-over card no longer shows + / - sign and trims .00 (fmtTrim: 712.00 shows as 712, 712.74 shows as 712.74; modal keeps signs). Portfolio Value Trend moved to the END of the Investment & Loan tab (after Daan Fund / Coming Up) with All / 1W / 1M / 1Y range filter (1W = 7 days, 1M = 30 days, 1Y = 365 days from the last point; falls back to all points if fewer than 2 in range).
+- **Claude Round 4 SQL fix (11 Dec 2026):** adjust_account_balance was created outside transactional_rpcs.sql, so it never got SET search_path or revoke/grant. Anon could call it directly (its own email/role check was the only gate). It is now defined in this file with SET search_path = public and revoke from public/anon + grant to authenticated. Live-verified: proacl is postgres/authenticated/service_role only, no anon entry.
+- **6 Dec 2026 share prices (from BRAC EPL statement):** share_prices now has LHB 48.90, OLYMPIC 136.10, SQURPHARMA 211.80 on 2026-12-06, plus the 10 Dec prices (50.00 / 138.30 / 213.30). Investments avg costs match the 6 Dec statements exactly (LHB 54.42, OLYMPIC 144.31, SQURPHARMA 223.89). Shanta fund current_price 10.69 is the 9 Dec NAV (do not overwrite with the 6 Dec statement NAV 10.70).
+
+## Notes
+
+- Password-off temp review mode is INTENTIONAL (for this review). Do NOT count it as a bug.
+- inputmode="numeric" on the login password field is INTENTIONAL (Masum wants it). Do NOT flag it.
+- Daily Spendable uses FULL budget totals by Masum's rule. Do NOT flag it.
+- The stored City Bank balance was NOT changed for the Daan fix (it is the reconciled bank figure).
+- Do NOT review Wealth-OS. This repo is masum-finance ONLY.
+
+## Live SQL verification (11 Dec 2026, after the final SQL deploy)
+
+- add_daan has the alphabetical lock order (pg_get_functiondef LIKE '%v_from < ''City Bank''%' = true).
+- restore_backup uses jsonb_typeof array guards (LIKE '%jsonb_typeof(p_backup%' = true).
+- adjust_account_balance proacl = {postgres, authenticated, service_role} only; no anon entry.
+- 38 policies: each of the 17 tables has "Admin can manage" (itsmbillah@gmail.com) + "Temp review anon read" (anon SELECT, qual=true). The temp anon policies are INTENTIONAL for this review and will be dropped when review mode is restored.
+- Storage: receipts bucket is private (public=false). 4 storage policies (Admin receipts read/upload/delete + one broader "Authenticated users can upload receipts" policy that allows any authenticated user to upload; the admin-only policy already exists, so the broad one is redundant).
+- RLS enabled on all 18 tables including api_requests. api_requests has RLS on but NO policies (only service_role / Edge Function can touch it; this is fine).
+- add_income takes p_payment_method but never uses it; the income table has NO payment_method column, so this is a harmless unused parameter, not a bug.
+- The live restore_backup in an earlier snapshot deleted accounts/categories twice; the current file deletes them ONCE each (near the end, before settings). The final SQL deploy replaced it.
+- The live add_daan in an earlier snapshot was the pre-GPT-fix version (read before the final SQL run finished); the alphabetical-lock check above confirms the current version is live.
+
+=== app/index.html ===
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Masum's Personal Finance</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f2040">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finance">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<style>
+:root{
+  --navy:#0f2a43; --navy2:#16395c; --teal:#14919b; --teal-d:#0e7c86;
+  --amber:#f2a33c; --gold2:#f7c948;
+  --coral:#e4572e; --green:#1f9d63; --red:#d64545;
+  --purple:#6c5ce7; --pink:#e84393; --blue:#2f80ed; --bg:#eef1f5;
+  --card:#ffffff; --ink:#1c2733; --muted:#6b7a8a; --line:#e3e8ee;
+  --amber2:#f59e0b; --blue2:#1e88e5;
+}
+*{box-sizing:border-box}
+html, body{overflow-x:hidden}
+body{margin:0;font-family:'Segoe UI', system-ui, -apple-system, Arial, sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3{margin:0}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:15px;padding:11px 12px;border:1.5px solid var(--line);border-radius:9px;width:100%;background:#fff;color:var(--ink)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal)}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:14px 0 5px}
+.hidden{display:none!important}
+/* ---------- login ---------- */
+#loginScreen{position:fixed;inset:0;z-index:100;background:linear-gradient(140deg, var(--navy) 0%, #0b4f5c 100%);display:flex;align-items:center;justify-content:center;padding:20px}
+#loginScreen.hidden{display:none}
+.login-card{background:#fff;border-radius:16px;padding:28px 26px;width:100%;max-width:360px;box-shadow:0 10px 40px rgba(0,0,0,.35);text-align:center}
+.login-card h1{font-size:22px;color:var(--navy);margin-bottom:4px}
+.login-card h1 span{color:var(--amber)}
+.login-card p{color:var(--muted);font-size:13px;margin:8px 0 18px}
+.login-card input{font-size:16px;padding:12px 14px;border-radius:10px;letter-spacing:4px;text-align:center;margin-bottom:12px}
+.login-card input:focus{border-color:var(--teal)}
+.login-card button{width:100%;padding:12px;border:0;border-radius:10px;background:var(--amber);color:#231600;font-size:15px;font-weight:700}
+.login-card button:hover{filter:brightness(1.07)}
+.login-card button:disabled{opacity:.6}
+#loginErr{color:var(--red);font-size:13px;font-weight:700;min-height:18px;margin-top:10px;text-align:center}
+/* ---------- header ---------- */
+header{background:linear-gradient(120deg, var(--navy) 0%, var(--navy2) 55%, #0b4f5c 100%);color:#fff;padding:22px 0 18px}
+.head-row{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;max-width:1240px;margin:0 auto;padding:0 20px}
+.head-row h1{font-size:28px;letter-spacing:.3px;font-weight:700;flex:1}
+.head-row h1 span{color:var(--amber)}
+.head-sub{color:#b9c9d8;font-size:13.5px;margin-top:5px}
+.head-sub .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;animation:pulse 1.6s infinite;vertical-align:middle}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}70%{box-shadow:0 0 0 7px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+.head-sub .live-txt{color:#4ade80;font-weight:800}
+.head-controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-left:auto}
+.head-controls label{font-size:13px;color:#b9c9d8;margin:0}
+header select{width:auto;font-size:14px;padding:9px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.12);color:#fff;outline:none;cursor:pointer}
+header select option{color:#1c2733}
+button.refresh{background:var(--amber);border:1px solid var(--amber);color:#231600;font-size:14px;font-weight:700;padding:9px 12px;border-radius:9px;cursor:pointer}
+button.refresh:hover{filter:brightness(1.07)}
+button.refresh:disabled{opacity:.6;cursor:default}
+.menu-wrap{position:relative}
+.menu-btn{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35);color:#fff;font-size:19px;font-weight:700;cursor:pointer;padding:7px 11px;border-radius:8px;line-height:1;display:flex;align-items:center;justify-content:center}
+.menu{position:absolute;right:0;top:calc(100% + 6px);background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(15,42,67,.18);min-width:180px;max-width:calc(100vw - 16px);z-index:60;overflow:hidden}
+.menu button{display:block;width:100%;text-align:left;background:none;border:0;font-size:14px;color:var(--ink);padding:11px 14px;cursor:pointer}
+.menu button:hover{background:#f1f5f9}
+.tabs{display:flex;gap:8px;margin-top:16px;max-width:1240px;margin-left:auto;margin-right:auto;padding:0 20px}
+.tabs button{font-size:14.5px;font-weight:700;padding:10px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#dce7f0;cursor:pointer}
+.tabs button.active{background:#fff;color:var(--navy);border-color:#fff}
+/* ---------- layout ---------- */
+.wrap{max-width:1240px;margin:0 auto;padding:24px 20px 48px}
+.gold-banner{background:linear-gradient(120deg,#f2a33c,#f7c948);color:#3a2a00;font-weight:700;text-align:center;padding:13px 16px;border-radius:12px;margin-bottom:14px;font-size:16px;line-height:1.5}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;background:linear-gradient(120deg,#1f9d63,#27ae60);color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:14px;font-size:15px;font-weight:700;line-height:1.5;box-shadow:0 2px 10px rgba(15,42,67,.12)}
+.banner.warn{background:linear-gradient(120deg,#b45309,#f59e0b)}
+.banner.info{background:linear-gradient(120deg,#1565c0,#1e88e5)}
+.banner .b-text{font-size:15px;line-height:1.5}
+.banner .b-btns{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap}
+.banner .b-btns button{flex-shrink:0;font-size:13.5px;font-weight:800;padding:9px 14px;border-radius:999px;border:0;background:#fff;color:#0f2a43;cursor:pointer;white-space:nowrap}
+.banner .b-btns button:hover{filter:brightness(.96)}
+.kpis{display:grid;grid-template-columns:repeat(5, minmax(0,1fr));gap:16px;margin-bottom:18px}
+.kpis.four{grid-template-columns:repeat(4, minmax(0,1fr))}
+.kpis.three{grid-template-columns:repeat(3, minmax(0,1fr))}
+.kpis.six{grid-template-columns:repeat(6, minmax(0,1fr))}
+.kpis.three.compact{grid-template-columns:repeat(3, minmax(0,1fr));gap:10px;margin-bottom:12px}
+.kpis.three.compact .kpi{padding:10px 14px}
+.kpis.three.compact .kpi .k-value{font-size:20px;margin-top:3px}
+.kpis.three.compact .kpi .k-hint{font-size:11.5px;margin-top:2px}
+.kpi{background:var(--card);border-radius:14px;padding:16px 18px;box-shadow:0 2px 10px rgba(15,42,67,.08);border:0;border-top:4px solid var(--teal);position:relative;min-width:0;text-align:left;cursor:pointer;transition:transform .12s ease, box-shadow .12s ease;color:var(--ink)}
+.kpi:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(15,42,67,.14)}
+.kpi.no-tap{cursor:default}
+.kpi.no-tap:hover{transform:none;box-shadow:0 2px 10px rgba(15,42,67,.08)}
+.kpi.active{outline:2px solid var(--teal);outline-offset:2px}
+.kpi.c-amber{border-top-color:var(--amber)} .kpi.c-coral{border-top-color:var(--coral)}
+.kpi.c-green{border-top-color:var(--green)} .kpi.c-purple{border-top-color:var(--purple)}
+.kpi.c-red{border-top-color:var(--red)} .kpi.c-navy{border-top-color:var(--navy)}
+.kpi.c-teal{border-top-color:var(--teal)}
+.kpi.v-green .k-value{color:var(--green)} .kpi.v-red .k-value{color:var(--red)}
+.kpi .k-label{font-size:12.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:700}
+.kpi .k-value{font-size:30px;font-weight:800;margin-top:6px;letter-spacing:.2px;overflow-wrap:anywhere}
+.kpis.six .kpi .k-value{font-size:clamp(20px, 1.9vw, 25px)}
+.kpi .k-hint{font-size:12.5px;color:var(--muted);margin-top:4px}
+.kpi .k-tap{font-size:11px;color:var(--teal);font-weight:700;margin-top:6px}
+.card{background:var(--card);border-radius:16px;padding:20px 22px;box-shadow:0 2px 10px rgba(15,42,67,.08);min-width:0;margin-bottom:16px}
+.card h2{font-size:17px;margin-bottom:2px}
+.card .cap{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.pace-box{background:#fdecea;border:1.5px solid #d64545;border-radius:10px;padding:12px 14px;margin:10px 0 12px;font-size:14px;line-height:1.6;color:#5b1a15}
+.pace-box b{color:#b3261e;font-size:15px}
+.bar-row{margin:9px 0}
+.bar-row .bar-top{display:flex;justify-content:space-between;font-size:13.5px;margin-bottom:4px}
+.bar-track{height:14px;background:#eef1f5;border-radius:99px;overflow:hidden}
+.bar-fill{height:100%;background:linear-gradient(90deg, var(--teal), #2bb3bd);border-radius:99px;min-width:2%}
+.bar-fill.over{background:linear-gradient(90deg,#d64545,#e57373)}
+.note{font-size:12.5px;color:var(--muted);margin-top:10px;line-height:1.5}
+.pace-line{font-size:14px;margin-top:10px;font-weight:600}
+.pace-line .over{color:var(--red)} .pace-line .ok{color:var(--green)}
+.pill{display:flex;justify-content:space-between;align-items:center;background:#f7f9fb;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;gap:10px}
+.pill b{font-size:15px;white-space:nowrap}
+.pill .sub{font-size:12.5px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:16px}
+.grid2e{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.grid2 > .card:only-child{grid-column:1 / -1}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px;padding:8px;border-bottom:2px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:none}
+td.num,th.num{text-align:right;white-space:nowrap}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.table-wide{min-width:620px}
+.badge{display:inline-block;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px}
+.badge.inc{background:#e3f5ec;color:#157347}.badge.exp{background:#fdeaea;color:#b3261e}.badge.inv{background:#e8f4fd;color:#1565c0}
+a.doc{color:var(--teal);font-weight:600;text-decoration:none}
+/* entry form */
+.entry-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.entry-tabs button{padding:9px 14px;border-radius:20px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink)}
+.entry-tabs button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+.check-row{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px}
+.check-row input{width:auto}
+.btn-primary{width:100%;padding:12px;border:0;border-radius:10px;background:var(--amber);color:#231600;font-size:15px;font-weight:700;margin-top:16px}
+.btn-primary:hover{filter:brightness(1.07)}
+.btn-primary:disabled{opacity:.6}
+.btn-ghost{padding:9px 14px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px;font-weight:600;color:var(--ink)}
+.toggle-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:14.5px}
+.toggle-row:last-child{border-bottom:0}
+.switch{position:relative;width:46px;height:26px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:#cbd5e1;border-radius:20px;transition:.2s}
+.slider:before{content:"";position:absolute;width:20px;height:20px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.switch input:checked + .slider{background:var(--teal)}
+.switch input:checked + .slider:before{transform:translateX(20px)}
+.fab{position:fixed;right:16px;bottom:100px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--amber);color:#231600;font-size:32px;font-weight:800;line-height:1;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.fab:active{transform:scale(.94)}
+.pick-btn{display:block;width:100%;text-align:left;padding:13px 14px;margin-top:10px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;font-weight:700;color:var(--ink)}
+.pick-btn:active{background:#f4f6f9}
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(15,42,67,.55);z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
+.modal{background:#fff;border-radius:16px;max-width:640px;width:100%;padding:22px 24px;box-shadow:0 20px 60px rgba(0,0,0,.35);position:relative;animation:pop .15s ease}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+.modal h2{font-size:18px;padding-right:36px}
+.modal .cap{font-size:12.5px;color:var(--muted);margin:4px 0 14px}
+.modal table{font-size:13px}
+.modal th, .modal td{padding:7px 5px}
+.modal .close{position:absolute;top:12px;right:14px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#f7f9fb;font-size:17px;line-height:1;cursor:pointer;color:var(--muted);display:flex;align-items:center;justify-content:center}
+.modal .close:hover{background:#eef1f5;color:var(--ink)}
+/* FAB + / - menu: two small glossy pills floating directly over the dimmed backdrop, no card behind them */
+.fabmenu-bg{position:fixed;inset:0;background:rgba(15,42,67,.55);z-index:100}
+.fabmenu{position:fixed;right:16px;bottom:172px;z-index:101;animation:fabPop .15s ease}
+@keyframes fabPop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+/* FAB + / - menu: Liquid Glass pills, stacked vertically, right side (right thumb) - very translucent, strong blur, top-edge specular highlight */
+.pm-row{display:flex;flex-direction:column;gap:10px;align-items:flex-end}
+.pm-btn{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:10px;min-width:158px;padding:12px 20px;border-radius:999px;cursor:pointer;-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25),0 10px 26px rgba(15,42,67,.20)}
+.pm-btn:active{transform:scale(.96)}
+.pm-sign{font-size:26px;font-weight:800;line-height:1}
+.pm-label{font-size:15px;font-weight:700}
+.pm-in{background:linear-gradient(180deg,rgba(214,242,224,.42),rgba(214,242,224,.16));border:1px solid rgba(255,255,255,.7)}
+.pm-in .pm-sign{color:#157347}
+.pm-in .pm-label{color:#157347}
+.pm-out{background:linear-gradient(180deg,rgba(252,226,223,.42),rgba(252,226,223,.16));border:1px solid rgba(255,255,255,.7)}
+.pm-out .pm-sign{color:#c0392b}
+.pm-out .pm-label{color:#c0392b}
+/* ticker: Liquid Glass pill strip (same glass as nav pills + FAB) - fixed height + flex centring so the text can never spill above/below */
+#ticker{position:fixed;left:50%;transform:translateX(-50%);bottom:0;z-index:50;width:min(720px,calc(100% - 20px));height:32px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;font-size:clamp(11px,3.2vw,13px);font-weight:700;line-height:1;color:#c0392b;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25),0 10px 26px rgba(15,42,67,.20)}
+#ticker.amber{color:#b7791f}
+#tickerText{flex:none;display:inline-block;padding-left:100%;line-height:1;white-space:nowrap;will-change:transform;animation:tick 22s linear infinite}
+#tickerText .tick-chip{display:inline-block;background:rgba(255,255,255,.38);border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:3px 10px;margin-right:14px;line-height:1.2}
+#tickerText .tick-label{display:inline-block;font-weight:800;margin-right:10px}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+/* bottom nav */
+.bottomnav{display:none}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.3)}
+.empty{color:var(--muted);font-size:14px;padding:8px 0}
+.acct-bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.acct-bar .a-name{width:170px;flex:none}
+.acct-bar .a-track{flex:1;height:14px;background:#eef1f5;border-radius:99px;overflow:hidden}
+.acct-bar .a-fill{display:block;height:100%;background:linear-gradient(90deg, var(--teal), #2bb3bd);min-width:2%}
+.acct-bar .a-val{width:110px;text-align:right;font-weight:700;white-space:nowrap}
+.daan-pill{display:inline-block;background:#eef2f7;border-radius:9px;padding:8px 12px;margin:0 6px 8px 0;font-size:13.5px}
+.daan-pill b{display:block;font-size:16px}
+.chart-bar{display:flex;align-items:flex-end;gap:8px}
+.chart-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.chart-col .cb{flex:1;max-width:44px;border-radius:5px 5px 0 0}
+.chart-col .cl{text-align:center;font-size:12px;color:var(--muted);line-height:1.25}
+.pt-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.pt-change{font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f7f9fb;border:1px solid var(--line)}
+.pt-change.up{color:var(--green);background:#e3f5ec;border-color:#bce6d0}
+.pt-change.dn{color:var(--red);background:#fdeaea;border-color:#f5c2c0}
+.pt-svg-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pt-svg{width:100%;min-width:520px;height:185px;display:block}
+.pt-note{font-size:12px;color:var(--muted);margin:6px 0 12px}
+.pt-ranges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.pt-range{font:inherit;font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:#f7f9fb;color:var(--muted);cursor:pointer}
+.pt-range.on{background:var(--teal);border-color:var(--teal);color:#fff}
+/* tappable rows/pills: everything shows details on tap */
+.tap-row{cursor:pointer}
+.bar-row.tap-row:hover .bar-track, .acct-bar.tap-row:hover .a-track{background:#dbe3ea}
+tr.tap-row{cursor:pointer}
+tr.tap-row:hover td{background:#f7f9fb}
+.pill.tap{cursor:pointer}
+.pill.tap:hover{background:#eef1f5}
+#daanStrip,#daanCard{cursor:pointer}
+.chart-col.tap{cursor:pointer}
+#ticker{cursor:pointer}
+/* Gemini Bug 5 (11 Dec 2026): on desktop the fixed bottom ticker overlaps
+   the footer and modal action buttons. Give the page bottom room whenever
+   the ticker is visible, at every width (the mobile media query repeats
+   these values for the bottom nav). */
+body.has-ticker .wrap{padding-bottom:150px}
+body.has-ticker footer{padding-bottom:110px}
+@media (max-width:900px){
+  .kpis, .kpis.four, .kpis.three, .kpis.six{grid-template-columns:repeat(2, minmax(0,1fr))}
+  .kpis:not(.compact) .kpi:last-child:nth-child(odd){grid-column:1 / -1}
+  .kpis.three.compact .kpi{padding:8px 10px}
+  .kpis.three.compact .kpi .k-value{font-size:17px}
+  .grid2, .grid2e{grid-template-columns:1fr}
+  h1{font-size:23px}
+  .head-row h1{font-size:23px}
+  header{padding:18px 0 14px}
+  /* header controls: full-width row on mobile, Month at the left edge, hamburger at the right edge, aligned with the content cards */
+  .head-controls{flex:1 1 100%;margin-left:0;justify-content:space-between}
+  .kpi{padding:14px}
+  .kpi .k-value{font-size:24px}
+  .modal-bg{padding:16px 10px}
+  .modal{padding:18px}
+  .banner{flex-direction:column;align-items:flex-start;gap:10px}
+  .tabs{display:none}
+  /* bottom nav: THREE SEPARATE Liquid Glass pills, one per tab (like the Income/Expense pills) - no continuous bar, each pill floats on its own with a clear gap */
+  .bottomnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:transparent;border:0;box-shadow:none;padding:8px 10px calc(8px + env(safe-area-inset-bottom));gap:8px}
+  .bottomnav button{flex:1;font-size:13px;font-weight:700;padding:11px 4px;border-radius:999px;border:1px solid rgba(255,255,255,.7);background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.25),0 10px 26px rgba(15,42,67,.20);color:var(--muted);cursor:pointer;text-shadow:0 1px 0 rgba(255,255,255,.6)}
+  .bottomnav button.active{background:linear-gradient(180deg,rgba(14,124,134,.20),rgba(14,124,134,.10));color:var(--teal-d);font-weight:800;text-shadow:0 1px 0 rgba(255,255,255,.7)}
+  .bottomnav button:active{transform:scale(.97)}
+  body.has-ticker #ticker{bottom:calc(70.5px + env(safe-area-inset-bottom))}
+  /* Gemini audit 3.1: when the ticker is visible, raise the gold + FAB so its
+     bottom does not overlap the right end of the ticker pill on mobile. */
+  body.has-ticker .fab{bottom:calc(112px + env(safe-area-inset-bottom))}
+  body.has-ticker .fabmenu{bottom:calc(182px + env(safe-area-inset-bottom))}
+  .wrap{padding-bottom:110px}
+  body.has-ticker .wrap{padding-bottom:150px}
+  footer{padding-bottom:70px}
+  body.has-ticker footer{padding-bottom:110px}
+  /* Gemini mobile audit (11 Dec 2026): on a 375px screen the 170px name +
+     110px value leave only ~15px for the bar track. Shrink both on mobile. */
+  .acct-bar .a-name{width:115px;font-size:13px}
+  .acct-bar .a-val{width:88px;font-size:13px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<div id="loginScreen">
+  <div class="login-card">
+    <h1>Masum's <span>Personal Finance</span></h1>
+    <p>Enter your password to open the app.</p>
+    <input id="loginPass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
+    <button id="loginBtn">Login</button>
+    <div id="loginErr"></div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+<header>
+  <div class="head-row">
+    <div>
+      <h1>Masum's <span>Personal Finance</span></h1>
+      <div class="head-sub"><span class="dot"></span> <span class="live-txt">Live</span> &bull; Updated <span id="updatedAt">-</span></div>
+    </div>
+    <div class="head-controls">
+      <label for="monthSel">Month</label>
+      <select id="monthSel" title="Month"></select>
+      <button class="refresh" id="refreshBtn" title="Refresh">Refresh</button>
+      <div class="menu-wrap">
+        <button class="menu-btn" id="menuBtn" title="Menu"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="4.5" x2="16" y2="4.5"/><line x1="2" y1="9" x2="16" y2="9"/><line x1="2" y1="13.5" x2="16" y2="13.5"/></svg></button>
+        <div id="menu" class="menu hidden">
+          <button id="mNotes">Important Notes</button>
+          <button id="mProfile">Profile</button>
+          <button id="mSettings">Settings</button>
+          <button id="mLogout">Log out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="tabs">
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="invest">Investments and Loans</button>
+    <button data-tab="market">Market Analysis</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="loadError"></div>
+  <div id="specialBanner"></div>
+  <!-- ===== OVERVIEW ===== -->
+  <div id="tab-overview">
+    <div id="guideBanner"></div>
+    <div class="kpis three compact" id="budgetKpis"></div>
+    <div class="kpis six" id="monthKpis"></div>
+    <div class="kpis four" id="allTimeKpis"></div>
+
+    <div class="card" id="budgetSection" style="scroll-margin-top:16px">
+      <h2>Monthly Budget</h2>
+      <div id="paceBox"></div>
+      <div id="budgetBars"></div>
+      <div class="note" id="budgetNote"></div>
+      <div class="pace-line" id="paceLine"></div>
+      <div class="note" id="smokingLine" style="margin-top:8px"></div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <h2>Monthly Income vs Expense vs Savings</h2>
+        <div id="monthlyChart"></div>
+      </div>
+      <div class="card">
+        <h2 id="donutTitle">Where the money went</h2>
+        <div id="donut"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Account Balances</h2>
+      <div id="acctBars"></div>
+      <div class="note">City Bank is a separate donation fund. It is not counted in the main balance.</div>
+    </div>
+
+    <div class="card">
+      <h2>Recent Transactions</h2>
+      <div id="recentTx"></div>
+    </div>
+
+    <div class="card">
+      <h2>Daan Fund (City Bank)</h2>
+      <div id="daanStrip"></div>
+      <div class="note">Donations are fully separate: this money only comes from City Bank. It is not counted as an expense or in the main balance.</div>
+    </div>
+  </div>
+
+  <!-- ===== INVEST ===== -->
+  <div id="tab-invest" class="hidden">
+    <div class="kpis three compact" id="loanSumKpis"></div>
+    <div class="kpis four" id="investKpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>Shanta Amanah Shariah Fund (SIP)</h2><div id="sipCard"></div></div>
+      <div class="card"><h2>BRAC EPL Shares</h2><div id="bracCard"></div></div>
+    </div>
+    <div class="card"><h2>Holdings Detail</h2><div id="holdingsTable"></div></div>
+    <div class="grid2e">
+      <div class="card"><h2>People Who Owe You</h2><div id="owedList"></div></div>
+      <div class="card"><h2>People You Owe</h2><div id="oweList"></div></div>
+    </div>
+    <div class="grid2e">
+      <div class="card"><h2>Daan Fund</h2><div id="daanCard"></div></div>
+      <div class="card"><h2>Coming Up</h2><div id="comingUp"></div></div>
+    </div>
+    <div class="card"><h2>Portfolio Value Trend</h2><div id="portfolioTrend"></div></div>
+  </div>
+
+  <!-- ===== MARKET ===== -->
+  <div id="tab-market" class="hidden">
+    <div class="kpis four" id="marketKpis"></div>
+    <div class="card"><h2 id="marketSummaryTitle">Market Summary</h2><div id="marketSummary"></div></div>
+    <div class="card"><h2>Worth Buying</h2><div id="marketBuy"></div></div>
+    <div class="card"><h2>Your Shares</h2><div id="marketHoldings"></div></div>
+  </div>
+</div>
+<footer>Masum's Personal Finance &bull; Data loads live from Supabase.</footer>
+</div>
+
+<div id="ticker" class="hidden" onclick="openTickerModal()"><span id="tickerText"></span></div>
+<nav class="bottomnav">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="invest">Investment & Loan</button>
+  <button data-tab="market">Market Analysis</button>
+</nav>
+<button id="fabAdd" class="fab" title="New Entry">+</button>
+
+<div id="modalRoot"></div>
+<div id="toastRoot"></div>
+<script>
+/* ================= utils ================= */
+const $ = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const fmt = n => (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fmt0 = n => Math.round(Number(n)||0).toLocaleString('en-US');
+/* Masum (11 Dec 2026): if a value has no paise after the point (e.g. 712.00),
+   show it rounded (712); if it has a real decimal value (e.g. 712.74), show it. */
+const fmtTrim = n => { const v = Number(n)||0; return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+const round2 = n => Math.round((Number(n)||0)*100)/100;
+const esc = s => String(s==null?'':s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function todayDhaka(){ return new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Dhaka'})); }
+function dstr(d){ const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,'0'), dd=String(d.getDate()).padStart(2,'0'); return y+'-'+m+'-'+dd; }
+// Gemini audit 2.4: parse a YYYY-MM-DD string as LOCAL midnight, not UTC midnight.
+// new Date("2026-12-10") is UTC midnight; mixing it with Dhaka wall-clock time
+// introduces a 6-hour offset in day arithmetic (Ramadan count).
+function dLocal(ds){ return new Date(String(ds||'')+'T00:00:00'); }
+function monthKey(d){ return dstr(d).slice(0,7); }
+function monthLabel(key){ const [y,m]=key.split('-'); return new Date(+y,+m-1,1).toLocaleString('en-US',{month:'short'})+' '+y; }
+function daysInMonthOf(key){ const [y,m]=key.split('-'); return new Date(+y,+m,0).getDate(); }
+function dMon(d){ return d.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Dhaka'}); }
+function toast(msg){ const t=document.createElement('div'); t.id='toast'; t.textContent=msg; $('#toastRoot').appendChild(t); setTimeout(()=>t.remove(),2600); }
+
+/* ================= supabase ================= */
+const CFG = window.FINANCE_CONFIG || {};
+let sb = null;
+function initSb(){
+  if(!CFG.SUPABASE_URL || CFG.SUPABASE_URL.includes('YOUR-PROJECT')){
+    $('#loginErr').textContent = 'Supabase is not set up yet (project not created).';
+    return false;
+  }
+  sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  return true;
+}
+const ADMIN_EMAIL = 'itsmbillah@gmail.com';
+
+/* ================= state ================= */
+const S = {
+  user:null, loaded:false, accounts:[], categories:[], expenses:[], income:[], investTx:[],
+  transfers:[], loans:[], loanPeople:[], daan:[], investments:[], dividends:[],
+  notes:[], specialDays:[], market:[], sharePrices:[], marketHistory:[], settings:{},
+  selectedMonth:'', months:[], trendRange:'all'
+};
+const settingsGet = (k, def) => (S.settings[k]!==undefined && S.settings[k]!=='' ? S.settings[k] : def);
+let LAST_RECENT = []; // recent transactions, for the tap-to-view detail modal
+
+/* ================= auth ================= */
+async function doLogin(){
+  const pw = $('#loginPass').value.trim();
+  if(!pw){ $('#loginErr').textContent='Enter your password.'; return; }
+  $('#loginBtn').disabled = true; $('#loginErr').textContent='';
+  const { data, error } = await sb.auth.signInWithPassword({ email: ADMIN_EMAIL, password: pw });
+  $('#loginBtn').disabled = false;
+  if(error){ $('#loginErr').textContent = 'Wrong password, please try again.'; return; }
+  S.user = data.user;
+  enterApp();
+}
+/* B10 (Claude, 11 Dec 2026): the Create Account button and doSignup were
+   removed. This is a single-user app; new signups are also disabled in
+   Supabase Auth so no one can create an account from outside. */
+/* B1/F03 (Claude + GPT, 11 Dec 2026): if the initial load fails, show a
+   clear error banner instead of an empty-looking dashboard. */
+async function enterApp(){
+  $('#loginScreen').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  try{
+    await loadAll();
+    const le = $('#loadError'); if(le) le.innerHTML = '';
+  }catch(err){
+    const le = $('#loadError');
+    if(le) le.innerHTML = '<div class="banner warn"><div class="b-text">Data could not be loaded: '+esc(err.message)+'. The numbers below may be incomplete. Please press Refresh to try again.</div><div class="b-btns"><button onclick="doRefresh()">Retry</button></div></div>';
+    toast('Data load failed: '+err.message);
+  }
+}
+async function doLogout(){
+  await sb.auth.signOut();
+  S.user = null;
+  /* B13 (Claude, 11 Dec 2026): close any open modal (e.g. Settings) so it
+     is not left open on the login screen. */
+  closeModal();
+  $('#app').classList.add('hidden');
+  $('#loginScreen').classList.remove('hidden');
+  $('#loginPass').value='';
+}
+async function doRefresh(){
+  const btn = $('#refreshBtn');
+  if(btn.disabled) return;
+  btn.disabled = true;
+  const old = btn.textContent;
+  btn.textContent = 'Refreshing...';
+  try{
+    await loadAll();
+    toast('Refreshed.');
+  }catch(err){
+    toast('Refresh failed: '+err.message);
+  }
+  btn.disabled = false;
+  btn.textContent = old;
+}
+
+/* ================= data loading ================= */
+/* B1/F03 (Claude + GPT, 11 Dec 2026): loadTable now fetches ALL rows in
+   pages of 1000 (Supabase caps one request at 1000, so older code silently
+   dropped newer entries once a table passed 1000 rows) and THROWS on error
+   instead of returning [] (a failed load used to look like empty data). */
+async function loadTable(name, order){
+  const PAGE = 1000;
+  let rows = [];
+  let from = 0;
+  for(;;){
+    let q = sb.from(name).select('*').range(from, from + PAGE - 1);
+    if(order) q = q.order(order, {ascending:true});
+    const { data, error } = await q;
+    if(error){ console.error('load', name, error.message); throw new Error('Failed to load '+name+': '+error.message); }
+    const page = data || [];
+    rows = rows.concat(page);
+    if(page.length < PAGE) break;
+    from += PAGE;
+  }
+  return rows;
+}
+async function loadAll(){
+  S.loaded = false;
+  const [accounts, categories, expenses, income, investTx, transfers, loans,
+    loanPeople, daan, investments, dividends, notes, specialDays, market, settingsRows, sharePrices, marketHistory] =
+    await Promise.all([
+      loadTable('accounts','sort_order'), loadTable('categories','sort_order'),
+      loadTable('expenses','date'), loadTable('income','date'),
+      loadTable('invest_tx','date'), loadTable('transfers','date'),
+      loadTable('loans','date'), loadTable('loan_people','name'),
+      loadTable('daan_fund','date'), loadTable('investments'),
+      loadTable('dividends','payment_date'), loadTable('notes'),
+      loadTable('special_days','date'), loadTable('market_analysis'),
+      loadTable('settings'), loadTable('share_prices','date'),
+      loadTable('market_history','date')
+    ]);
+  S.accounts=accounts; S.categories=categories; S.expenses=expenses; S.income=income;
+  S.investTx=investTx; S.transfers=transfers; S.loans=loans; S.loanPeople=loanPeople;
+  S.daan=daan; S.investments=investments; S.dividends=dividends; S.notes=notes;
+  S.specialDays=specialDays; S.market=market; S.sharePrices=sharePrices; S.marketHistory=marketHistory;
+  S.settings={}; settingsRows.forEach(r => S.settings[r.key]=r.value);
+  S.loaded = true;
+  buildMonths();
+  renderAll();
+}
+function buildMonths(){
+  const keys = new Set();
+  /* F08 (GPT, 11 Dec 2026): also include months that only have transfers,
+     loans or Daan entries. Before, a month with only those records could
+     not be selected at all. */
+  [...S.income, ...S.expenses, ...S.investTx, ...S.transfers, ...S.loans, ...S.daan].forEach(r => { if(r.date) keys.add(String(r.date).slice(0,7)); });
+  keys.add(monthKey(todayDhaka()));
+  S.months = [...keys].sort();
+  const sel = $('#monthSel');
+  sel.innerHTML = S.months.map(k => '<option value="'+k+'">'+monthLabel(k)+'</option>').join('');
+  const cur = monthKey(todayDhaka());
+  /* B13 (Claude, 11 Dec 2026): keep the month the user was viewing when
+     loadAll() runs again (e.g. after saving). Only fall back to the
+     current month when the viewed month no longer exists. */
+  S.selectedMonth = (S.selectedMonth && S.months.includes(S.selectedMonth)) ? S.selectedMonth : (S.months.includes(cur) ? cur : S.months[S.months.length-1]);
+  sel.value = S.selectedMonth;
+}
+
+/* ================= computed model ================= */
+function personalCats(){ return S.categories.filter(c => c.kind!=='income' && !c.is_fixed); }
+function fixedCats(){ return S.categories.filter(c => c.kind!=='income' && c.is_fixed); }
+function catIsFixed(name){ const c = S.categories.find(x => x.name===name); return c ? !!c.is_fixed : ['Rent','Groceries (Mess)','Mess Others'].includes(name); }
+function monthRows(rows){ return rows.filter(r => String(r.date||'').slice(0,7)===S.selectedMonth); }
+function compute(){
+  const t = todayDhaka(), curKey = monthKey(t);
+  const isCur = S.selectedMonth===curKey;
+  const dim = daysInMonthOf(S.selectedMonth);
+  const dayN = isCur ? t.getDate() : dim;
+  const daysLeft = isCur ? (dim - t.getDate() + 1) : 0;
+  const pCats = personalCats();
+  // V34 rule (Masum, 9 Dec 2026 20:25): budget KPIs show FULL totals (all
+  // categories, total budget 13,000). Only the PACE alerts/projection are
+  // personal-only. Fixed categories are still tracked in the budget.
+  const allCats = S.categories.filter(c => c.kind!=='income');
+  const budgetTotal = round2(allCats.reduce((a,c)=>a+Number(c.monthly_budget||0),0));
+  const mExp = monthRows(S.expenses);
+  const personalExpense = round2(mExp.filter(e=>!catIsFixed(e.category)&&!e.is_one_time).reduce((a,e)=>a+Number(e.amount||0),0));
+  const totalExpense = round2(mExp.reduce((a,e)=>a+Number(e.amount||0),0));
+  const perCat = {};
+  allCats.forEach(c=>{ perCat[c.name]={budget:Number(c.monthly_budget||0),spent:0,isFixed:!!c.is_fixed}; });
+  // Any expense category not in the Budget tab (e.g. an older category) still
+  // gets a bar (budget 0) so the bars always add up to the month total.
+  mExp.forEach(e=>{ if(!perCat[e.category]) perCat[e.category]={budget:0,spent:0,isFixed:false}; });
+  // Gemini audit 2.1: one-time expenses are excluded from the budget (the form
+  // says "excluded from budget/pace"). They still count in totalExpense for
+  // cashflow/savings, but must not eat the 13,000 budget or Daily Spendable.
+  mExp.forEach(e=>{ if(e.is_one_time) return; if(perCat[e.category]) perCat[e.category].spent=round2(perCat[e.category].spent+Number(e.amount||0)); });
+  const budgetSpent = round2(Object.values(perCat).reduce((a,c)=>a+c.spent,0));
+  const budgetRemaining = round2(budgetTotal-budgetSpent);
+  const budgetDaily = daysLeft>0 ? round2(budgetRemaining/daysLeft) : 0;
+  const personalBudgetTotal = round2(pCats.reduce((a,c)=>a+Number(c.monthly_budget||0),0));
+  const personalBudgetSpent = round2(Object.entries(perCat).filter(([n,c])=>!c.isFixed).reduce((a,[n,c])=>a+c.spent,0));
+  const mInc = monthRows(S.income);
+  const incomeM = round2(mInc.reduce((a,r)=>a+Number(r.amount||0),0));
+  const mInv = monthRows(S.investTx);
+  const investM = round2(mInv.reduce((a,r)=>a+Number(r.amount||0),0));
+  const savingsM = round2(incomeM-totalExpense-investM);
+  const rate = incomeM>0 ? Math.round(savingsM/incomeM*1000)/10 : 0;
+  const city = S.accounts.find(a=>/city bank/i.test(a.name));
+  // Gemini audit 2.2: broker cash (BRAC EPL / Shanta Securities) is investment
+  // cash, not spendable cash in hand. Exclude it (and the City Bank Daan Fund)
+  // from Cash in Hand so the KPI is not inflated.
+  const isBrokerCash = a => /epl|shanta/i.test(a.name||'');
+  const cashInHand = round2(S.accounts.filter(a=>!/city bank/i.test(a.name) && !isBrokerCash(a)).reduce((a,x)=>a+Number(x.balance||0),0));
+  const allInc = round2(S.income.reduce((a,r)=>a+Number(r.amount||0),0));
+  const allExp = round2(S.expenses.reduce((a,r)=>a+Number(r.amount||0),0));
+  const allInv = round2(S.investTx.reduce((a,r)=>a+Number(r.amount||0),0));
+  const allBal = round2(allInc-allExp-allInv);
+  // loans: balance = opening + movements, per side.
+  // Sheet types: 'Lent' -> owed_to_you += amt; 'Received Back' -> owed_to_you -= amt;
+  // 'Borrowed' -> you_owe += amt; 'Repayment' -> you_owe -= amt.
+  // Gemini audit 2.6: group people by a normalised (lowercase, trimmed) key so
+  // "Arif Bhai" and "arif bhai" merge instead of creating duplicate people.
+  const balByPerson = {};
+  const personDisplay = {};
+  /* F06 (GPT, 11 Dec 2026): accumulate opening balances instead of
+     overwriting. Two loan_people rows that differ only in case (e.g.
+     "Arif Bhai" and "arif bhai") normalise to the same key; the old code
+     kept only the last one. The database unique constraint is
+     case-sensitive, so both rows can exist. */
+  S.loanPeople.forEach(p=>{ const k=String(p.name||'').trim().toLowerCase(); if(!k) return; const b = balByPerson[k] || (balByPerson[k]={owedToYou:0, youOwe:0}); b.owedToYou = round2(b.owedToYou + Number(p.opening_owed_to_you||0)); b.youOwe = round2(b.youOwe + Number(p.opening_you_owe||0)); if(!personDisplay[k]) personDisplay[k]=p.name; });
+  S.loans.forEach(l=>{
+    const k=String(l.person||'').trim().toLowerCase(); if(!k) return;
+    const b = balByPerson[k] || (balByPerson[k]={owedToYou:0, youOwe:0});
+    if(!personDisplay[k]) personDisplay[k]=l.person;
+    const amt = Number(l.amount||0);
+    const t = String(l.type||'').toLowerCase();
+    if(t==='lent') b.owedToYou=round2(b.owedToYou+amt);
+    else if(t==='received back') b.owedToYou=round2(b.owedToYou-amt);
+    else if(t==='borrowed') b.youOwe=round2(b.youOwe+amt);
+    else if(t==='repayment' || t==='repaid') b.youOwe=round2(b.youOwe-amt);
+  });
+  const owedList = Object.entries(balByPerson).filter(([k,b])=>b.owedToYou>=1).map(([k,b])=>({name:personDisplay[k]||k,amount:round2(b.owedToYou)}));
+  const oweList = Object.entries(balByPerson).filter(([k,b])=>b.youOwe>=1).map(([k,b])=>({name:personDisplay[k]||k,amount:round2(b.youOwe)}));
+  const owedTotal = round2(owedList.reduce((a,x)=>a+x.amount,0));
+  const oweTotal = round2(oweList.reduce((a,x)=>a+x.amount,0));
+  const netOwe = round2(oweTotal-owedTotal);
+  // investments
+  /* F10 (GPT, 11 Dec 2026): an unknown price is NOT zero. The old code
+     used Number(x.current_price || 0), so a holding with no price looked
+     like a total loss. Now a missing price is excluded from the value and
+     flagged, so the total is never silently wrong. */
+  let priceMissing = false;
+  const invCost = round2(S.investments.reduce((a,x)=>{ if((x.shares||0)>0 && (x.avg_cost==null || x.avg_cost==='')) priceMissing = true; return a+Number(x.shares||0)*Number(x.avg_cost||0); },0));
+  const invVal = round2(S.investments.reduce((a,x)=>{ if((x.shares||0)>0 && (x.current_price==null || x.current_price==='')) priceMissing = true; return a+Number(x.shares||0)*(x.current_price==null || x.current_price==='' ? 0 : Number(x.current_price)); },0));
+  // daan
+  const salary = Number(settingsGet('salary','28000'))||28000;
+  const daanMonthly = round2(salary*0.05);
+  const dailyAuto = Number(settingsGet('daily_auto','20'))||20;
+  const cityBal = city ? Number(city.balance||0) : 0;
+  const daanDeposits = round2(S.daan.filter(d=>d.type==='deposit').reduce((a,d)=>a+Number(d.amount||0),0));
+  const daanGiven = round2(S.daan.filter(d=>d.type==='donation').reduce((a,d)=>a+Number(d.amount||0),0));
+  const daanFees = round2(S.daan.filter(d=>d.type==='fee').reduce((a,d)=>a+Number(d.amount||0),0));
+  // Auto-deductions are NOT rows in daan_fund (they are derived in the Sheet:
+  // 20/day from 2026-12-01, 9 days = 180 by 9 Dec). The settings table stores
+  // the snapshot (daan_auto_deducted_total=180, daan_auto_days=9) but the app
+  // never read it, so "Total deducted" showed 0. Compute the running total
+  // from the auto-start date so it stays correct as days pass.
+  const autoStart = settingsGet('daan_auto_start','2026-12-01');
+  const autoStartMs = new Date(autoStart+'T00:00:00Z').getTime();
+  const todayMs = new Date(dstr(t)+'T00:00:00Z').getTime();
+  const autoDays = !isNaN(autoStartMs) && todayMs>=autoStartMs ? Math.floor((todayMs-autoStartMs)/86400000)+1 : 0;
+  const daanAutoTotal = round2(autoDays*dailyAuto);
+  /* B3 / F12 (Claude + GPT, 11 Dec 2026): separate SCHEDULED auto-daan
+     from ACTUAL recorded payments. daanAutoTotal is only a schedule
+     (days x daily amount), not a confirmed bank debit. The amount still
+     waiting to be paid is the schedule minus the As-Sunnah donations
+     actually recorded in daan_fund. Days-cover is computed from the
+     balance AFTER that pending amount, so it never overstates how long
+     the fund will last. The stored City Bank balance itself is not
+     changed here; it is the reconciled bank figure. */
+  const daanAutoPaid = round2(S.daan.filter(d=>d.type==='donation' && /as-sunnah/i.test(String(d.section||''))).reduce((a,d)=>a+Number(d.amount||0),0));
+  const daanAutoPending = round2(Math.max(0, daanAutoTotal - daanAutoPaid));
+  const daysCover = cityBal>0 ? Math.floor(Math.max(0, cityBal - daanAutoPending)/dailyAuto) : 0;
+  // dividends upcoming (hide if a Dividend income row mentions the company code)
+  // Gemini audit 2.2: the old first-word match failed when details started with
+  // "Dividend ..." instead of the company code. Match the code as a whole word
+  // anywhere in the details.
+  const divReceived = new Set();
+  const divCodes = [...new Set(S.dividends.map(d=>String(d.company||'').trim()).filter(Boolean))];
+  S.income.forEach(r=>{ if(String(r.category||'').toLowerCase()==='dividend'){ const d=String(r.details||''); divCodes.forEach(code=>{ if(new RegExp('\\b'+code.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(d)) divReceived.add(code.toUpperCase()); }); }});
+  /* F09 (GPT, 11 Dec 2026): track each dividend by its own status. The old
+     code hid ALL upcoming dividends for a company once any dividend income
+     mentioned that company, so a second upcoming dividend vanished. */
+  const upcomingDivs = S.dividends.filter(d=>d.status==='upcoming');
+  // pace (current month only) - PERSONAL-ONLY (V34): fixed categories never alert.
+  let pace=null, paceAlerts=[];
+  if(isCur){
+    const projected = dayN>0 ? Math.round(personalExpense/dayN*dim) : 0;
+    pace = { spent:personalExpense, daysElapsed:dayN, daysInMonth:dim, projected, budget:personalBudgetTotal };
+    Object.entries(perCat).forEach(([name,c])=>{
+      if(c.isFixed) return;
+      if(c.budget<=0) return;
+      const proRata = c.budget*dayN/dim;
+      if(c.spent>proRata){
+        paceAlerts.push({category:name, spent:c.spent, budget:c.budget, pct:Math.round(c.spent/c.budget*100), projected:Math.round(c.spent/dayN*dim), daysElapsed:dayN, daysInMonth:dim});
+      }
+    });
+  }
+  // smoking snapshot
+  // Gemini audit 2.5: match the smoking category by name ignoring case and emoji,
+  // so it still works if the category is stored as "smoking" without the emoji.
+  const isSmokingCat = n => String(n||'').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,'').trim()==='smoking';
+  const smCat = Object.keys(perCat).find(isSmokingCat) || 'smoking 🚬';
+  let smCount=0, smAmt=0;
+  mExp.forEach(e=>{ if(isSmokingCat(e.category)){ const m=String(e.details||'').match(/x\s*(\d+)/i); smCount+= m?Number(m[1]):1; smAmt=round2(smAmt+Number(e.amount||0)); }});
+  const smBudget = (perCat[smCat]||{budget:0}).budget;
+  // carry-over balance: running total of (monthly budget - monthly spent)
+  // across months that have expense data. The monthly budget itself never
+  // grows; this only reports whether spending is ahead (+) or behind (-)
+  // overall. The current month is partial (in progress).
+  // Gemini audit 2.3: use each month's OWN budget, not today's budgetTotal.
+  // budget_history (settings key) maps YYYY-MM -> the budget total in effect
+  // then; it is snapshotted in saveBudgetSettings so a later budget change
+  // cannot retroactively rewrite a past month's carry-over. A month with no
+  // snapshot falls back to the current budgetTotal.
+  let budgetHist = {};
+  try{ budgetHist = JSON.parse(settingsGet('budget_history','{}')||'{}'); }catch(e){ budgetHist = {}; }
+  const carryMonths = S.months.filter(k=>S.expenses.some(r=>String(r.date||'').slice(0,7)===k)).map(k=>{
+    const spent = round2(S.expenses.filter(r=>!r.is_one_time && String(r.date||'').slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0));
+    const b = Number(budgetHist[k])>0 ? Number(budgetHist[k]) : budgetTotal;
+    return {month:k, budget:b, spent, carry:round2(b-spent), isCurrent:k===curKey};
+  });
+  /* B6 (Claude, 11 Dec 2026): carry-over counts only COMPLETED months.
+     The old code included the current (in-progress) month, so money not
+     yet spent this month looked like savings. */
+  const carryTotal = round2(carryMonths.filter(m=>!m.isCurrent).reduce((a,m)=>a+m.carry,0));
+  return { isCur, dim, dayN, daysLeft, budgetTotal, budgetSpent, budgetRemaining, budgetDaily,
+    personalExpense, personalBudgetTotal, personalBudgetSpent, totalExpense, perCat, incomeM, investM, savingsM, rate, cashInHand,
+    allInc, allExp, allInv, allBal, owedList, oweList, owedTotal, oweTotal, netOwe,
+    invCost, invVal, priceMissing, salary, daanMonthly, dailyAuto, cityBal, daysCover, daanDeposits, daanGiven, daanAutoTotal, daanAutoPaid, daanAutoPending,
+    upcomingDivs, divReceived, pace, paceAlerts, smCount, smAmt, smBudget, smCat, mExp, mInc, mInv, carryMonths, carryTotal };
+}
+
+/* ================= render ================= */
+function kpiCard(id, label, value, hint, tap, cls){
+  return '<button class="kpi '+(!tap?'no-tap ':'')+(cls||'')+'" data-kpi="'+id+'"><div class="k-label">'+esc(label)+'</div><div class="k-value">'+esc(value)+'</div><div class="k-hint">'+esc(hint)+'</div>'+(tap?'<div class="k-tap">Tap for details</div>':'')+'</button>';
+}
+function renderAll(){
+  const C = compute();
+  const now = new Date();
+  $('#updatedAt').textContent = dMon(now) + ', ' + now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Dhaka'});
+  renderBanner(C);
+  renderSpecial(C);
+  // budget KPIs (FULL totals, V34)
+  $('#budgetKpis').innerHTML =
+    kpiCard('remaining','Budget Remaining',fmt(C.budgetRemaining),'Spent '+fmt(C.budgetSpent)+' of '+fmt(C.budgetTotal),true,'c-green') +
+    kpiCard('daily','Daily Spendable',fmt(C.budgetDaily),'per day, '+C.daysLeft+' days left in month',true,'c-amber') +
+    /* B6 (Claude + GPT, 11 Dec 2026): show the sign on the Carry-over card.
+       The old code showed the absolute value, so a negative carry-over
+       looked like a positive saving. Colour alone is not enough. */
+    kpiCard('carry','Carry-over',fmtTrim(Math.abs(C.carryTotal)),'Budget minus spent, completed months',true,C.carryTotal>=0?'c-green v-green':'c-red v-red');
+  // month KPIs (Expense = FULL total, V34)
+  const ml = monthLabel(S.selectedMonth);
+  $('#monthKpis').innerHTML =
+    kpiCard('income','Income ('+ml+')',fmt(C.incomeM),'All time income: '+fmt(C.allInc),true,'c-teal') +
+    kpiCard('expense','Expense ('+ml+')',fmt(C.totalExpense),'All time expense: '+fmt(C.allExp),true,'c-coral') +
+    kpiCard('invest','Invested ('+ml+')',fmt(C.investM),'SIP + shares',true,'c-amber') +
+    kpiCard('savings','Savings ('+ml+')',fmt(C.savingsM),'All time savings: '+fmt(C.allBal),true,'c-green') +
+    kpiCard('rate','Savings Rate',C.rate+'%','of monthly income',true,'c-purple') +
+    kpiCard('cash','Cash in Hand',fmt(C.cashInHand),'City daan fund excluded',true,'c-amber');
+  // all-time KPIs
+  /* F11 (Claude + GPT, 11 Dec 2026): renamed from "All Time Balance". It
+     is income minus expense minus invested, NOT net worth: it ignores
+     loans, Daan and opening balances. */
+  let at = kpiCard('allbal','All-Time Cash Flow',fmt(C.allBal),'Income - Expense - Invest',true,'c-navy') +
+    kpiCard('invval','Investment Value',fmt(C.invVal),(C.priceMissing ? 'Price missing for a holding, value is partial. ' : '')+'Gain/Loss: '+fmt(C.invVal-C.invCost),true,'c-teal');
+  if(C.owedTotal>=1) at += kpiCard('owed','You Are Owed',fmt(C.owedTotal),'People owe you',true,'c-green');
+  if(C.oweTotal>=1) at += kpiCard('owe','You Owe',fmt(C.oweTotal),'You owe people',true,'c-red');
+  $('#allTimeKpis').innerHTML = at;
+  // budget card
+  $('#paceBox').innerHTML = C.paceAlerts.length
+    ? '<div class="pace-box"><b>Pace Warning</b><br>'+C.paceAlerts.map(a=>esc(a.category)+': '+String(fmt(a.spent))+' Taka spent of '+String(fmt(a.budget))+' Taka budget, in just '+String(a.daysElapsed)+' days, '+String(a.pct)+'% used. At this pace it will be '+String(fmt(a.projected))+' Taka by month end.').join('<br>')+'</div>' : '';
+  $('#budgetBars').innerHTML = Object.entries(C.perCat).map(([name,c])=>{
+    const pct = c.budget>0 ? Math.min(100, Math.round(c.spent/c.budget*100)) : 0;
+    const over = c.budget>0 && c.spent>c.budget;
+    return '<div class="bar-row tap-row" data-cat="'+esc(name)+'" onclick="openCategoryModal(this.dataset.cat)"><div class="bar-top"><span>'+esc(name)+'</span><span>'+fmt(c.spent)+' / '+fmt(c.budget)+'</span></div><div class="bar-track"><div class="bar-fill'+(over?' over':'')+'" style="width:'+Math.max(2,pct)+'%"></div></div></div>';
+  }).join('') || '<div class="empty">No personal budget categories.</div>';
+  $('#budgetNote').textContent = 'Budget '+fmt(C.budgetTotal)+', spent '+fmt(C.budgetSpent)+', remaining '+fmt(C.budgetRemaining)+'. At this pace you can spend '+fmt(C.budgetDaily)+' per day for the '+C.daysLeft+' days left in the month.';
+  $('#paceLine').innerHTML = C.pace
+    ? 'Personal pace: '+monthLabel(S.selectedMonth)+' ends at '+fmt(C.pace.projected)+' (personal budget '+fmt(C.pace.budget)+') after '+C.pace.daysElapsed+' of '+C.pace.daysInMonth+' days. ' + (C.pace.projected>C.pace.budget ? '<span class="over">Over budget by '+fmt(C.pace.projected-C.pace.budget)+'.</span>' : '<span class="ok">Inside budget.</span>')
+    : '';
+  $('#smokingLine').textContent = C.smCount>0 ? 'Smoking this month: '+C.smCount+' cigarette(s), '+fmt(C.smAmt)+' of '+fmt(C.smBudget)+' budget.' : '';
+  renderCharts(C);
+  renderAccounts(C);
+  renderRecent(C);
+  renderDaan(C);
+  renderInvestTab(C);
+  renderLoans(C);
+  renderMarket(C);
+  renderTicker(C);
+  $$('#app .kpi').forEach(el=>{ el.onclick = ()=>openKpiModal(el.dataset.kpi, C); });
+  // Pace warning box, pace line and smoking line are tappable too.
+  $('#paceBox').onclick = C.paceAlerts.length ? ()=>openPaceModal() : null;
+  $('#paceBox').style.cursor = C.paceAlerts.length ? 'pointer' : '';
+  $('#paceLine').onclick = C.pace ? ()=>openPaceModal() : null;
+  $('#paceLine').style.cursor = C.pace ? 'pointer' : '';
+  $('#smokingLine').onclick = C.smCount>0 ? ()=>openCategoryModal(C.smCat||'smoking 🚬') : null;
+  $('#smokingLine').style.cursor = C.smCount>0 ? 'pointer' : '';
+}
+function renderBanner(C){
+  const el = $('#guideBanner');
+  let cls='', msg='', btn='', act='';
+  const nextDiv = C.upcomingDivs.length ? C.upcomingDivs[0] : null;
+  const sipDay = Number(settingsGet('sip_day','15'))||15;
+  const sipAmt = Number(settingsGet('sip_amount','2000'))||2000;
+  const sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
+  const t = todayDhaka();
+  const sipIn = sipDay - t.getDate();
+  if(C.paceAlerts.length){
+    const a=C.paceAlerts[0];
+    cls='warn';
+    /* B8 (Claude, 11 Dec 2026): escape the category name. It comes from
+       the database and is inserted as raw HTML here. */
+    msg='Pace warning: '+esc(a.category)+' spent '+String(fmt(a.spent))+' Taka, '+String(a.pct)+'% of budget used in just '+String(a.daysElapsed)+' days. At this pace it will be '+String(fmt(a.projected))+' Taka by month end.';
+    btn='View Budget'; act="openKpiModal('budget', compute())";
+  } else if(C.daysCover<7){
+    cls='warn';
+    msg='Only '+String(C.daysCover)+' days of donation money left in the fund. Remember to send this month\'s donation from City Bank.';
+    btn='View Donation Fund'; act="document.querySelector('#daanStrip').scrollIntoView({behavior:'smooth'})";
+  } else if((nextDiv && Math.round((dLocal(nextDiv.payment_date)-dLocal(dstr(t)))/86400000)<=14) || (sipIn>=0 && sipIn<=3)){
+    cls='info';
+    const divDays = nextDiv ? Math.round((dLocal(nextDiv.payment_date)-dLocal(dstr(t)))/86400000) : 999;
+    const sipSoon = (sipIn>=0 && sipIn<=3);
+    if(nextDiv && divDays<=14 && (!sipSoon || divDays<=sipIn)){
+      /* B8 (Claude, 11 Dec 2026): escape the company name. It comes from
+         the database and is inserted as raw HTML here. */
+      msg=esc(nextDiv.company)+' dividend of '+String(fmt(nextDiv.amount))+' Taka coming '+(divDays<=0?'today':String(divDays)+' days later')+'.';
+    } else {
+      msg='SIP coming on the '+String(sipDay)+'th, '+String(fmt(sipAmt))+' Taka will go to '+esc(sipFund)+'.';
+    }
+    btn='View Upcoming'; act="switchTab('invest')";
+  } else if(C.budgetRemaining < 0){
+    /* B11 (Claude, 11 Dec 2026): do not say "All on track" while the
+       budget is already over. */
+    cls='warn';
+    msg='Over budget by '+String(fmt(-C.budgetRemaining))+' Taka this month. Savings so far: '+String(fmt(C.savingsM))+' Taka.';
+    btn='View Budget'; act="openKpiModal('budget', compute())";
+  } else {
+    cls='';
+    msg='All on track. Savings so far this month: '+String(fmt(C.savingsM))+' Taka.';
+    btn='View Budget'; act="openKpiModal('budget', compute())";
+  }
+  el.innerHTML = '<div class="banner '+cls+'"><div class="b-text">'+msg+'</div><div class="b-btns"><button onclick="'+act+'">'+btn+'</button><button onclick="openTodayModal()">Today\'s Expense</button></div></div>';
+}
+function renderSpecial(C){
+  const t = todayDhaka(), md = String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+  const lines = [];
+  S.specialDays.forEach(s=>{
+    const d = String(s.date||'');
+    if(s.type==='Eid' && d===dstr(t)) lines.push('🌙 '+(s.note||'Eid Mubarak!')+' • '+s.title);
+    else if(s.type==='Ramadan'){ const diff=Math.floor((t-dLocal(d))/86400000); if(diff>=0&&diff<30) lines.push('🌙 '+(s.note||'Ramadan Mubarak!')+' • '+s.title); }
+    else if(d.slice(5)===md) lines.push('🎂 '+(s.note||'Happy Birthday!')+' • '+s.title);
+  });
+  const dob = settingsGet('profile_dob','');
+  if(dob && dob.slice(5)===md){ const nm=settingsGet('profile_name','Masum')||'Masum'; lines.push('🎂 Happy Birthday! • '+nm); }
+  $('#specialBanner').innerHTML = lines.length ? '<div class="gold-banner">'+lines.map(esc).join('<br>')+'</div>' : '';
+}
+function renderCharts(C){
+  // monthly bars: last 6 months income/expense/savings
+  const keys = S.months.slice(-6);
+  const agg = {};
+  keys.forEach(k=>agg[k]={inc:0,exp:0,inv:0});
+  S.income.forEach(r=>{ const k=String(r.date||'').slice(0,7); if(agg[k]) agg[k].inc+=Number(r.amount||0); });
+  S.expenses.forEach(r=>{ const k=String(r.date||'').slice(0,7); if(agg[k]) agg[k].exp+=Number(r.amount||0); });
+  S.investTx.forEach(r=>{ const k=String(r.date||'').slice(0,7); if(agg[k]) agg[k].inv+=Number(r.amount||0); });
+  const max = Math.max(1, ...keys.map(k=>Math.max(agg[k].inc, agg[k].exp)));
+  $('#monthlyChart').innerHTML = '<div class="chart-bar">' + keys.map(k=>{
+    const a=agg[k], sav=round2(a.inc-a.exp-a.inv);
+    return '<div class="chart-col tap" data-mk="'+k+'" onclick="openMonthModal(this.dataset.mk)" title="Tap for details"><div style="display:flex;align-items:flex-end;gap:3px;height:110px;width:100%;justify-content:center">'
+      +'<div class="cb" style="height:'+Math.max(2,a.inc/max*100)+'%;background:#1f9d63" title="Income '+fmt(a.inc)+'"></div>'
+      +'<div class="cb" style="height:'+Math.max(2,a.exp/max*100)+'%;background:#d64545" title="Expense '+fmt(a.exp)+'"></div>'
+      +'<div class="cb" style="height:'+Math.max(2,Math.abs(sav)/max*100)+'%;background:'+(sav>=0?'#1565c0':'#b45309')+'" title="Savings '+fmt(sav)+'"></div>'
+      +'</div><div class="cl">'+monthLabel(k).replace(' ','<br>')+'</div></div>';
+  }).join('') + '</div><div class="note" style="margin-top:8px"><span style="color:#1f9d63">■</span> Income &nbsp;<span style="color:#d64545">■</span> Expense &nbsp;<span style="color:#1565c0">■</span> Savings</div>';
+  // donut -> top categories this month (all categories)
+  const byCat = {};
+  monthRows(S.expenses).forEach(e=>{ byCat[e.category]=round2((byCat[e.category]||0)+Number(e.amount||0)); });
+  const top = Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  // Percentages are of the full month total, not of the top-8 sum, so the
+  // bars always add up to 100% of the month even with more than 8 categories.
+  const tot = C.totalExpense||1;
+  $('#donutTitle').textContent = 'Where the money went ('+monthLabel(S.selectedMonth)+')';
+  $('#donut').innerHTML = top.length ? top.map(([n,v])=>{
+    const pct=Math.round(v/tot*100);
+    return '<div class="bar-row tap-row" data-cat="'+esc(n)+'" onclick="openCategoryModal(this.dataset.cat)"><div class="bar-top"><span>'+esc(n)+'</span><span>'+fmt(v)+' ('+pct+'%)</span></div><div class="bar-track"><div class="bar-fill" style="width:'+Math.max(2,pct)+'%"></div></div></div>';
+  }).join('') : '<div class="empty">No expenses this month.</div>';
+}
+function renderAccounts(C){
+  const accts = S.accounts.filter(a=>!/city bank/i.test(a.name));
+  const max = Math.max(1, ...accts.map(a=>Number(a.balance||0)));
+  $('#acctBars').innerHTML = S.accounts.map(a=>{
+    const isDaan=/city bank/i.test(a.name);
+    return '<div class="acct-bar tap-row" data-acct="'+esc(a.name)+'" onclick="openAccountModal(this.dataset.acct)"><span class="a-name">'+esc(a.name)+(isDaan?' <span class="badge inv">Daan fund</span>':'')+'</span><span class="a-track"><span class="a-fill" style="width:'+Math.max(2,Number(a.balance||0)/max*100)+'%;'+(isDaan?'background:#b45309':'')+'"></span></span><span class="a-val">'+fmt(a.balance)+'</span></div>';
+  }).join('');
+}
+function txRow(r, type, idx){
+  const badge = type==='Income'?'<span class="badge inc">Income</span>':type==='Expense'?'<span class="badge exp">Expense</span>':'<span class="badge inv">Invest</span>';
+  const docUrl = docRef(r);
+  /* B9 (Claude, 11 Dec 2026): receipts are private; open via a signed URL. */
+  const doc = docUrl ? ' <a class="doc" href="javascript:void(0)" onclick="event.stopPropagation();openReceipt(\''+esc(docUrl).replace(/'/g,'\\\'')+'\')">Photo</a>' : '';
+  return '<tr class="tap-row" onclick="openTxModal('+idx+')"><td>'+esc(dMon(new Date(r.date)))+'</td><td>'+badge+'</td><td>'+esc(r.category||'')+'</td><td>'+esc(r.details||'')+doc+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td></tr>';
+}
+function renderRecent(C){
+  const all = [
+    ...S.income.map(r=>({...r,_t:'Income'})),
+    ...S.expenses.map(r=>({...r,_t:'Expense'})),
+    ...S.investTx.map(r=>({...r,_t:'Invest'}))
+  ].sort((a,b)=>String(b.date).localeCompare(String(a.date)) || String(b.created_at||'').localeCompare(String(a.created_at||''))).slice(0,12);
+  LAST_RECENT = all;
+  $('#recentTx').innerHTML = all.length
+    ? '<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th>Category</th><th>Details</th><th class="num">Amount</th></tr>'+all.map((r,i)=>txRow(r,r._t,i)).join('')+'</table></div>'
+    : '<div class="empty">No transactions.</div>';
+}
+function renderDaan(C){
+  /* B3 / F12 (Claude + GPT, 11 Dec 2026): "Total deducted" used to present
+     the SCHEDULED auto-daan as if it had left the bank. It is now labelled
+     as scheduled, and the still-unpaid part is shown separately. "Total
+     donated" now counts only donations actually recorded. */
+  const pills =
+    '<span class="daan-pill">Auto-deducted today<b>'+fmt(C.dailyAuto)+'</b></span>'+
+    '<span class="daan-pill">Auto-daan scheduled<b>'+fmt(C.daanAutoTotal)+'</b></span>'+
+    (C.daanAutoPending>0 ? '<span class="daan-pill">Still to pay (auto)<b>'+fmt(C.daanAutoPending)+'</b></span>' : '')+
+    '<span class="daan-pill">Balance (City Bank)<b>'+fmt(C.cityBal)+'</b></span>'+
+    '<span class="daan-pill">Days it will last<b>'+C.daysCover+' days</b></span>';
+  $('#daanStrip').innerHTML = pills;
+  $('#daanStrip').onclick = ()=>openKpiModal('daan', C);
+  $('#daanCard').innerHTML =
+    '<div class="pill"><span>City Bank balance</span><b>'+fmt(C.cityBal)+'</b></div>'+
+    '<div class="pill"><span>Monthly donation (5% of salary, '+fmt(C.salary)+')</span><b>'+fmt(C.daanMonthly)+'</b></div>'+
+    '<div class="pill"><span>Auto to As-Sunnah</span><b>'+fmt(C.dailyAuto)+' / day</b></div>'+
+    '<div class="pill"><span>Current balance will last about</span><b>'+C.daysCover+' days</b></div>'+
+    '<div class="pill"><span>Total deposited</span><b>'+fmt(C.daanDeposits)+'</b></div>'+
+    '<div class="pill"><span>Auto-daan scheduled</span><b>'+fmt(C.daanAutoTotal)+'</b></div>'+
+    '<div class="pill"><span>Auto-daan paid (recorded)</span><b>'+fmt(C.daanAutoPaid)+'</b></div>'+
+    '<div class="pill"><span>Total donated (recorded)</span><b>'+fmt(C.daanGiven)+'</b></div>';
+  $('#daanCard').onclick = ()=>openKpiModal('daan', C);
+}
+// Portfolio Value Trend (Gemini-built, verified 10 Dec 2026): 7 real recorded points
+// from migration/price-history.json (30 Nov - 9 Dec 2026). Missing dates have no
+// data and are never invented or interpolated. The live point is computed at
+// runtime from S.investments.
+const PRICE_HISTORY = [
+  { date: '2026-11-30', shares: 5528.30, shanta: 7993.39, total: 13521.69 },
+  { date: '2026-12-01', shares: 5528.30, shanta: 7988.91, total: 13517.21 },
+  { date: '2026-12-03', shares: 5540.10, shanta: 7982.95, total: 13523.05 },
+  { date: '2026-12-06', shares: 5545.20, shanta: 7982.95, total: 13528.15 },
+  { date: '2026-12-07', shares: 5539.10, shanta: 7968.03, total: 13507.13 },
+  { date: '2026-12-08', shares: 5537.10, shanta: 7973.99, total: 13511.09 },
+  { date: '2026-12-09', shares: 5570.90, shanta: 7974.74, total: 13545.64 }
+];
+function renderInvestTab(C){
+  const gain = round2(C.invVal-C.invCost);
+  const pct = C.invCost>0 ? Math.round(gain/C.invCost*1000)/10 : 0;
+  // loan summary cards (live from loans data, never hardcoded)
+  const net = round2(C.owedTotal - C.oweTotal);
+  $('#loanSumKpis').innerHTML =
+    kpiCard('owed','I Receive',fmt(C.owedTotal),'Others owe me',true,'c-green v-green') +
+    kpiCard('owe','I Owe',fmt(C.oweTotal),'I owe others',true,'c-red v-red') +
+    kpiCard('loanNet','Net',fmt(Math.abs(net)),net>=0?'Overall I will receive':'Overall I will pay',true,net>=0?'c-green v-green':'c-red v-red');
+  $('#investKpis').innerHTML =
+    kpiCard('invcost','Investment Cost',fmt(C.invCost),'Shanta SIP + BRAC EPL shares',true,'c-navy') +
+    kpiCard('invval2','Current Value',fmt(C.invVal),'',true,'c-teal') +
+    kpiCard('invgain','Gain / Loss',(gain>=0?'+ ':'- ')+fmt(Math.abs(gain)),'Unrealised ('+pct+'%) vs total cost',true,gain>=0?'c-green':'c-red') +
+    kpiCard('daan','Daan Fund (City Bank)',fmt(C.cityBal),fmt(C.daanMonthly)+' per month from Dec 2026',true,'c-amber');
+  const sip = S.investments.find(x=>/shanta/i.test(x.name||'')) || {};
+  $('#sipCard').innerHTML = sip.name ? '<div class="pill"><span>Units</span><b>'+fmt(sip.shares)+'</b></div><div class="pill"><span>Avg. price</span><b>'+fmt(sip.avg_cost)+'</b></div><div class="pill"><span>NAV</span><b>'+fmt(sip.current_price)+'</b></div><div class="pill tap" data-inv="'+esc(sip.name)+'" onclick="openHoldingModal(this.dataset.inv)"><span>Total cost</span><b>'+fmt(Number(sip.shares||0)*Number(sip.avg_cost||0))+'</b></div><div class="pill tap" data-inv="'+esc(sip.name)+'" onclick="openHoldingModal(this.dataset.inv)"><span>Current value</span><b>'+fmt(Number(sip.shares||0)*Number(sip.current_price||0))+'</b></div><div class="note">SIP '+fmt(Number(settingsGet('sip_amount','2000'))||2000)+' Taka every month, on the '+settingsGet('sip_day','15')+'th.</div>' : '<div class="empty">SIP data not migrated yet.</div>';
+  const shares = S.investments.filter(x=>!/shanta/i.test(x.name||''));
+  $('#bracCard').innerHTML = shares.length ? shares.map(s=>'<div class="pill tap" data-inv="'+esc(s.name)+'" onclick="openHoldingModal(this.dataset.inv)"><span>'+esc(s.name)+' ('+fmt(s.shares)+' shares)</span><b>'+fmt(Number(s.shares||0)*Number(s.current_price||0))+'</b></div>').join('') : '<div class="empty">Share data not migrated yet.</div>';
+  $('#holdingsTable').innerHTML = S.investments.length ? '<div class="table-wrap"><table class="table-wide"><tr><th>Investment</th><th class="num">Qty</th><th class="num">Avg Cost</th><th class="num">Total Cost</th><th class="num">Price/NAV</th><th class="num">Value</th><th class="num">Gain/Loss</th></tr>'
+    + S.investments.map(s=>{ const cost=round2(Number(s.shares||0)*Number(s.avg_cost||0)), val=round2(Number(s.shares||0)*Number(s.current_price||0)); return '<tr class="tap-row" data-inv="'+esc(s.name)+'" onclick="openHoldingModal(this.dataset.inv)"><td>'+esc(s.name)+'</td><td class="num">'+fmt(s.shares)+'</td><td class="num">'+fmt(s.avg_cost)+'</td><td class="num">'+fmt(cost)+'</td><td class="num">'+fmt(s.current_price)+'</td><td class="num">'+fmt(val)+'</td><td class="num">'+fmt(val-cost)+'</td></tr>'; }).join('')
+    + '<tr><td><b>Total active</b></td><td></td><td></td><td class="num"><b>'+fmt(C.invCost)+'</b></td><td></td><td class="num"><b>'+fmt(C.invVal)+'</b></td><td class="num"><b>'+fmt(gain)+'</b></td></tr></table></div>'
+    : '<div class="empty">Holding data not migrated yet.</div>';
+  const pts = PRICE_HISTORY.map(p => ({ ...p, isLive: false }));
+  if (S.investments && S.investments.length) {
+    const shantaVal = round2(S.investments.filter(x => /shanta/i.test(x.name || '')).reduce((a, x) => a + Number(x.shares || 0) * Number(x.current_price || 0), 0));
+    const sharesVal = round2(S.investments.filter(x => !/shanta/i.test(x.name || '')).reduce((a, x) => a + Number(x.shares || 0) * Number(x.current_price || 0), 0));
+    const liveTotal = round2(sharesVal + shantaVal);
+    if (liveTotal > 0) {
+      const todayKey = dstr(todayDhaka());
+      const livePt = { date: todayKey, shares: sharesVal, shanta: shantaVal, total: liveTotal, isLive: true };
+      const idx = pts.findIndex(p => p.date === todayKey);
+      if (idx >= 0) pts[idx] = livePt;
+      else pts.push(livePt);
+    }
+  }
+  /* Masum (11 Dec 2026): week / month / year filter for the trend. The range
+     filters the recorded points by date; if a range leaves fewer than 2
+     points, show everything instead so the chart never goes empty. */
+  const rangeDays = { '1W': 7, '1M': 30, '1Y': 365 }[S.trendRange || 'all'];
+  let chartPts = pts;
+  if (rangeDays && pts.length) {
+    const lastD = new Date(pts[pts.length - 1].date);
+    const cutoff = new Date(lastD); cutoff.setDate(cutoff.getDate() - rangeDays);
+    const filtered = pts.filter(p => new Date(p.date) >= cutoff);
+    if (filtered.length >= 2) chartPts = filtered;
+  }
+  const firstPt = chartPts[0], lastPt = chartPts[chartPts.length - 1];
+  const diff = round2(lastPt.total - firstPt.total);
+  const diffPct = firstPt.total > 0 ? (Math.round((diff / firstPt.total) * 10000) / 100).toFixed(2) : '0.00';
+  const sign = diff >= 0 ? '+' : '-';
+  const W = 600, H = 185, padL = 48, padR = 54, padT = 28, padB = 32;
+  const vals = chartPts.map(p => p.total);
+  const minV = Math.min(...vals), maxV = Math.max(...vals);
+  const spanV = (maxV - minV) || 1;
+  const stepX = chartPts.length > 1 ? (W - padL - padR) / (chartPts.length - 1) : 0;
+  const coords = chartPts.map((p, i) => ({
+    x: round2(padL + i * stepX),
+    y: round2(padT + (1 - (p.total - minV) / spanV) * (H - padT - padB)),
+    pt: p
+  }));
+  const poly = coords.map(c => c.x + ',' + c.y).join(' ');
+  const hasLive = chartPts.some(p => p.isLive);
+  const noteTxt = (S.trendRange && S.trendRange !== 'all' ? 'Showing the last ' + ({'1W':'week','1M':'month','1Y':'year'})[S.trendRange] + ' (' + chartPts.length + ' of ' + pts.length + ' points). ' : '')
+    + (hasLive
+    ? '7 recorded points (30 Nov - 9 Dec 2026) plus today\'s live value. Missing dates have no data and are not shown.'
+    : '7 recorded points (30 Nov - 9 Dec 2026). Missing dates have no data and are not shown.');
+  const svgHtml = '<div class="pt-svg-wrap"><svg class="pt-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">'
+    + '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="var(--line)" stroke-width="1"/>'
+    + '<polyline fill="none" stroke="var(--teal)" stroke-width="2.5" points="' + poly + '"/>'
+    + coords.map(c => {
+        const dt = shortDate(c.pt.date) + (c.pt.isLive ? ' (Live)' : '');
+        const col = c.pt.isLive ? 'var(--amber)' : 'var(--teal)';
+        return '<circle cx="' + c.x + '" cy="' + c.y + '" r="4.5" fill="' + col + '" stroke="#fff" stroke-width="1.5"/>'
+          + '<text x="' + c.x + '" y="' + (c.y - 9) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">' + fmt(c.pt.total) + '</text>'
+          + '<text x="' + c.x + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + esc(dt) + '</text>';
+      }).join('')
+    + '</svg></div>';
+  const tblHtml = '<div class="table-wrap"><table><tr><th>Date</th><th class="num">Shares</th><th class="num">Shanta</th><th class="num">Total</th></tr>'
+    + chartPts.slice().reverse().map(p => '<tr><td>' + esc(shortDate(p.date)) + (p.isLive ? ' <span class="badge inv">Live</span>' : '') + '</td><td class="num">' + fmt(p.shares) + '</td><td class="num">' + fmt(p.shanta) + '</td><td class="num"><b>' + fmt(p.total) + '</b></td></tr>').join('')
+    + '</table></div>';
+  const rangeBtns = '<div class="pt-ranges">' + [['all','All'],['1W','1W'],['1M','1M'],['1Y','1Y']].map(([k,label]) => '<button type="button" class="pt-range' + ((S.trendRange||'all')===k ? ' on' : '') + '" onclick="setTrendRange(\'' + k + '\')">' + label + '</button>').join('') + '</div>';
+  $('#portfolioTrend').innerHTML =
+    rangeBtns
+    + '<div class="pt-head"><span class="note" style="margin:0">' + esc(shortDate(firstPt.date)) + ' to ' + esc(shortDate(lastPt.date)) + '</span>'
+    + '<span class="pt-change ' + (diff >= 0 ? 'up' : 'dn') + '">' + sign + fmt(Math.abs(diff)) + ' BDT (' + sign + Math.abs(Number(diffPct)).toFixed(2) + '%)</span></div>'
+    + svgHtml
+    + '<div class="pt-note">' + esc(noteTxt) + '</div>'
+    + tblHtml;
+  const sipDay = Number(settingsGet('sip_day','15'))||15, sipAmt = Number(settingsGet('sip_amount','2000'))||2000, sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
+  let up = C.upcomingDivs.map(d=>'<div class="pill tap" data-co="'+esc(d.company)+'" onclick="openDividendModal(this.dataset.co)"><span>Dividend: '+esc(d.company)+'</span><b>'+fmt(d.amount)+' on '+esc(d.payment_date)+'</b></div>').join('');
+  up += '<div class="pill tap" onclick="openSipModal()"><span>SIP: '+esc(sipFund)+'</span><b>'+fmt(sipAmt)+' on the '+sipDay+'th</b></div>';
+  if(C.upcomingDivs.length) up = '<div class="pill tap" onclick="openDividendModal()"><span>Total dividends coming</span><b>'+fmt(C.upcomingDivs.reduce((a,d)=>a+Number(d.amount||0),0))+'</b></div>' + up;
+  $('#comingUp').innerHTML = up;
+}
+/* Masum (11 Dec 2026): Portfolio Value Trend range filter (All / 1W / 1M / 1Y).
+   Re-renders the Invest tab with the selected range. */
+function setTrendRange(r){
+  S.trendRange = r;
+  renderInvestTab(compute());
+}
+function renderLoans(C){
+  const norm = s => String(s||'').trim().toLowerCase();
+  const docFor = name => { const k=norm(name); const rows=S.loans.filter(l=>norm(l.person)===k&&docRef(l)).sort((a,b)=>String(b.date).localeCompare(String(a.date))); return rows.length?docRef(rows[0]):null; };
+  const list = arr => arr.length ? arr.map(p=>{ const doc=docFor(p.name); return '<div class="pill tap" data-person="'+esc(p.name)+'" onclick="openPersonModal(this.dataset.person)"><span>'+esc(p.name)+(doc?' <a class="doc" href="javascript:void(0)" onclick="event.stopPropagation();openReceipt(\''+esc(doc).replace(/'/g,'\\\'')+'\')">Photo</a>':'')+'</span><b>'+fmt(p.amount)+'</b></div>'; }).join('') : '<div class="empty">Nobody.</div>';
+  $('#owedList').innerHTML = list(C.owedList) + (C.owedList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.owedTotal)+'</b></div>':'');
+  $('#oweList').innerHTML = list(C.oweList) + (C.oweList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.oweTotal)+'</b></div><div class="note">Net: '+(C.netOwe>0?'you owe '+fmt(C.netOwe):'you are owed '+fmt(Math.abs(C.netOwe)))+'</div><div class="note">Loan movements this month are tracked in the Loan section.</div>':'');
+}
+// Market snapshot: REAL data from the Sheet's Market Analysis tab, 9 Dec 2026 18:00.
+// The Supabase market_analysis table is EMPTY (the migration never populated
+// it), so this snapshot is shown until the table is filled. It is real data,
+// not invented, and it is clearly labelled with its date in the summary below.
+// When live rows exist, the app prefers them and only uses the snapshot for
+// the indices (the table has no index columns).
+const MARKET_SNAPSHOT = {
+  date: '9 Dec 2026, 18:00',
+  indices: [
+    {label:'DSEX', value:5614.95, change:'-6.68 (-0.12%)'},
+    {label:'DSES', value:1078.31, change:'+0.71 (+0.07%)'},
+    {label:'DS30', value:2109.59, change:'+2.00 (+0.10%)'},
+    {label:'Turnover', value:12105.54, change:'336.95 mn shares traded'}
+  ],
+  watchlist: [
+    {symbol:'BRACBANK', price:67, sessions:481, verdict:'Worth watching', halal:false, reason:'Price 0.65% below SMA20 67.44, 0.49% above SMA50 66.67, up 2.13% in 1 month. P/E 7.35, EPS rising (4.73 to 9.12). News positive.'},
+    {symbol:'IPDC', price:29.8, sessions:481, verdict:'Worth watching', halal:false, reason:'Price 3.79% below SMA20 30.98, 2.59% below SMA50 30.59. Up 3.11% in 1 month. P/E 26.85, quarterly EPS rising (0.16, 0.33, 0.34). News positive.'},
+    {symbol:'ADNTEL', price:61.9, sessions:481, verdict:'Worth watching', halal:true, reason:'Price 8.45% above SMA20 57.08, 10.94% above SMA50 55.80. Up 13.16% in 1 month. P/E 24.27, EPS steady 2.55, dividend 10%. News negative.'},
+    {symbol:'HWAWELLTEX', price:91, sessions:481, verdict:'Caution', halal:true, reason:'Price 37.81% above SMA20 66.03, up 84.58% in 1 month. Near 52-week high 97.40. P/E 25.00, EPS 3.64. News negative (director selling shares).'},
+    {symbol:'DAFODILCOM', price:192.9, sessions:481, verdict:'Not for buying now', halal:true, reason:'Price 17.61% above SMA20 164.01, up 23.57% in 1 month. P/E 1205.62, EPS falling (2.18 to 0.16), price 14.95x NAV. Audit objections.'}
+  ],
+  holdings: {
+    LHB: {verdict:'Hold', halal:true, reason:'Near the averages, direction unclear; can hold, not for new buying now.'},
+    OLYMPIC: {verdict:'Hold', halal:true, reason:'Above both averages, up 4.25% in 1 month; can hold.'},
+    SQURPHARMA: {verdict:'Hold', halal:false, reason:'Below the averages, down 2.64% in 1 month; can hold with patience.'}
+  }
+};
+function verdictEn(v){
+  const s=String(v||'');
+  if(/নজরে রাখার মতো/.test(s)) return 'Worth watching';
+  if(/শক্তিশালী/.test(s)) return 'Strong';
+  if(/সতর্কতা/.test(s)) return 'Caution';
+  if(/এখন কেনার মতো না/.test(s)) return 'Not for buying now';
+  if(/কেনা/.test(s)) return 'Buy';
+  if(/ধরে রাখা/.test(s)) return 'Hold';
+  return s.replace(/ · হালাল.*$/,'');
+}
+function renderMarket(C){
+  // Live rows from Supabase use the real columns: symbol, sessions, verdict,
+  // is_halal. The table is currently empty, so the snapshot above is used.
+  const live = (S.market||[]).filter(r=>r.symbol);
+  const useLive = live.length>0;
+  const wl = useLive ? live.map(r=>({symbol:r.symbol, price:null, sessions:r.sessions, verdict:verdictEn(r.verdict), halal:!!r.is_halal, reason:String(r.verdict||'')})) : MARKET_SNAPSHOT.watchlist;
+  const idx = MARKET_SNAPSHOT.indices;
+  $('#marketKpis').innerHTML =
+    kpiCard('dsex','DSEX',fmt(idx[0].value),idx[0].change,true,'c-navy') +
+    kpiCard('dses','DSES',fmt(idx[1].value),idx[1].change,true,'c-teal') +
+    kpiCard('ds30','DS30',fmt(idx[2].value),idx[2].change,true,'c-purple') +
+    kpiCard('turn','Turnover',fmt(idx[3].value)+' mn',idx[3].change,true,'c-amber');
+  const srcNote = useLive ? 'Live data from the database.' : 'Snapshot as of '+MARKET_SNAPSHOT.date+' (from the Sheet). The database market table is empty, so live updates are pending.';
+  $('#marketSummary').innerHTML = '<div class="note">'+srcNote+'</div><div class="pill"><span>Market status</span><b>DSE closed Fri-Sat</b></div><div class="pill"><span>Watchlist symbols</span><b>'+wl.length+'</b></div><div class="pill tap" onclick="openKpiModal(\'invval\', compute())"><span>Your holdings</span><b>'+fmt0(S.investments.filter(x=>x.kind==='share').reduce((a,x)=>a+Number(x.shares||0),0))+' shares</b></div>';
+  $('#marketBuy').innerHTML = wl.length ? wl.map(r=>{
+    const halalTag = r.halal ? 'Halal' : 'Not halal';
+    return '<div class="pill tap" data-sym="'+esc(r.symbol)+'" onclick="openWatchModal(this.dataset.sym)"><span>'+esc(r.symbol)+(r.price!=null?' · '+fmt(r.price):'')+' ('+(r.sessions||'')+' sessions)</span><b>'+esc(r.verdict)+'</b></div><div class="note">'+esc(r.reason)+' · '+halalTag+'</div>';
+  }).join('') : '<div class="empty">No watchlist data.</div>';
+  // Your shares: live prices from the investments table, verdict and halal
+  // from the live rows or the snapshot.
+  const holds = S.investments.filter(x=>x.kind==='share');
+  $('#marketHoldings').innerHTML = holds.length ? holds.map(x=>{
+    const sym = String(x.symbol||x.name||'').toUpperCase();
+    const liveRow = useLive ? live.find(r=>String(r.symbol||'').toUpperCase()===sym) : null;
+    const snap = MARKET_SNAPSHOT.holdings[sym];
+    const verdict = liveRow ? verdictEn(liveRow.verdict) : (snap ? snap.verdict : '');
+    const halal = liveRow ? !!liveRow.is_halal : (snap ? snap.halal : null);
+    const val = round2(Number(x.shares||0)*Number(x.current_price||0));
+    const cost = round2(Number(x.shares||0)*Number(x.avg_cost||0));
+    const gpct = cost ? Math.round((val-cost)/cost*1000)/10 : 0;
+    const halalTag = halal===null ? '' : (halal ? ' · Halal' : ' · Not halal');
+    const reason = liveRow ? String(liveRow.verdict||'') : (snap ? snap.reason : '');
+    return '<div class="pill tap" data-inv="'+esc(x.name)+'" onclick="openHoldingModal(this.dataset.inv)"><span>'+esc(sym)+' · '+fmt(x.current_price)+' ('+fmt(x.shares)+' shares)</span><b>'+(gpct>=0?'+':'')+gpct+'%</b></div><div class="note">Value '+fmt(val)+' · Cost '+fmt(cost)+' · '+esc(verdict)+halalTag+(reason?' · '+esc(reason):'')+'</div>';
+  }).join('') : '<div class="empty">No share holdings.</div>';
+}
+function shortDate(ds){
+  const d=new Date(String(ds||'')+'T00:00:00');
+  if(isNaN(d)) return String(ds||'');
+  const mon=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+  return d.getDate()+' '+mon+(d.getFullYear()!==todayDhaka().getFullYear()?' '+d.getFullYear():'');
+}
+/* Ticker items: alerts + upcoming items in the rolling window [today,
+   max(month-end, today+15d)]. Shared by renderTicker and openTickerModal
+   (tap the ticker to see the full list). */
+function computeTicker(C){
+  const alerts=[];
+  if(C.daysCover<7) alerts.push("Only "+C.daysCover+" days of daan money left! 20 taka goes to As Sunnah every day. Remember to send this month's "+fmt(C.daanMonthly)+" taka to City Bank.");
+  if(C.budgetRemaining<0) alerts.push('Budget over by '+fmt(Math.abs(C.budgetRemaining))+' this month.');
+  // Every upcoming item from the data, nearest first. An item drops off
+  // once its date has passed. Nothing is hardcoded to two shares.
+  const today = dstr(todayDhaka());
+  const t = todayDhaka();
+  // Rolling window: the whole current month; once the month-end is within
+  // 15 days, extend to today + 15 days. Items beyond the window are not
+  // shown (no Ramadan/Eid months away, no far-off dividends).
+  const monthEnd = dstr(new Date(t.getFullYear(), t.getMonth()+1, 0));
+  const plus15 = dstr(new Date(t.getFullYear(), t.getMonth(), t.getDate()+15));
+  const windowEnd = monthEnd>plus15 ? monthEnd : plus15;
+  const inWindow = ds => ds && ds>=today && ds<=windowEnd;
+  const up=[];
+  // SIP: monthly on sip_day, if nothing was invested yet this month.
+  const sipDay = Number(settingsGet('sip_day','15'))||15;
+  const sipAmt = Number(settingsGet('sip_amount','2000'))||2000;
+  const sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
+  const paidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===today.slice(0,7) && /sip|shanta/i.test((r.category||'')+' '+(r.details||'')));
+  if(!paidThisMonth){
+    let sd = new Date(t.getFullYear(), t.getMonth(), sipDay);
+    if(dstr(sd)<today) sd = new Date(t.getFullYear(), t.getMonth()+1, sipDay);
+    if(inWindow(dstr(sd))) up.push({date:dstr(sd), text:'SIP '+fmt(sipAmt)+' to '+sipFund+' on '+shortDate(dstr(sd))});
+  }
+  // Dividends not yet received (LHB is already received, so it is excluded).
+  C.upcomingDivs.forEach(d=>{ if(inWindow(d.payment_date)) up.push({date:d.payment_date, text:d.company+' dividend '+fmt(d.amount)+' on '+shortDate(d.payment_date)}); });
+  // Special days.
+  (S.specialDays||[]).forEach(s=>{ if(inWindow(s.date)) up.push({date:s.date, text:(s.title||s.type||'Special day')+' on '+shortDate(s.date)}); });
+  up.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  return {alerts, up, windowEnd};
+}
+function renderTicker(C){
+  const {alerts, up} = computeTicker(C);
+  // Each notice is its own chip, so one notice is easy to tell apart from the next.
+  const coming = up.map(x=>x.text);
+  const all = alerts.concat(coming);
+  const el=$('#ticker');
+  document.body.classList.toggle('has-ticker', all.length>0);
+  if(!all.length){ el.classList.add('hidden'); return; }
+  el.classList.remove('hidden');
+  el.classList.toggle('amber', !(C.daysCover<7 || C.budgetRemaining<0));
+  let html = alerts.map(c=>'<span class="tick-chip">'+esc(c)+'</span>').join('');
+  if(coming.length) html += '<span class="tick-label">Coming up:</span> ' + coming.map(c=>'<span class="tick-chip">'+esc(c)+'</span>').join('');
+  $('#tickerText').innerHTML = html;
+}
+function openTickerModal(){
+  const C = compute();
+  const {alerts, up, windowEnd} = computeTicker(C);
+  let h='<h2>Coming Up</h2><div class="note">Showing items up to '+esc(windowEnd)+' (this month, plus the next 15 days near month-end).</div>';
+  if(alerts.length) h+='<h3>Alerts</h3>'+alerts.map(a=>'<div class="pill"><span>'+esc(a)+'</span></div>').join('');
+  if(up.length) h+='<h3>Upcoming</h3>'+up.map(x=>'<div class="pill"><span>'+esc(x.text)+'</span><b>'+esc(shortDate(x.date))+'</b></div>').join('');
+  if(!alerts.length && !up.length) h+='<div class="empty">Nothing coming up.</div>';
+  openModal(h);
+}
+
+/* ================= modals ================= */
+function openModal(html){
+  $('#modalRoot').innerHTML = '<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal"><button class="close" onclick="closeModal()"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="2" y1="2" x2="12" y2="12"/><line x1="12" y1="2" x2="2" y2="12"/></svg></button>'+html+'</div></div>';
+}
+function openFabMenu(){
+  $('#modalRoot').innerHTML = '<div class="fabmenu-bg" onclick="if(event.target===this)closeModal()"></div><div class="fabmenu"><div class="pm-row">'
+    +'<button class="pm-btn pm-in" onclick="openEntryForm(\'income\')"><span class="pm-sign">+</span><span class="pm-label">Income</span></button>'
+    +'<button class="pm-btn pm-out" onclick="openEntryForm(\'expense\')"><span class="pm-sign">-</span><span class="pm-label">Expense</span></button>'
+    +'</div></div>';
+}
+function closeModal(){ $('#modalRoot').innerHTML=''; }
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+function pills(rows){ return rows.map(([a,b])=>'<div class="pill"><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>').join(''); }
+function openKpiModal(id, C){
+  let h='';
+  const last5 = (rows)=> rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+  if(id==='income'){
+    const by={}; monthRows(S.income).forEach(r=>{ by[r.category]=round2((by[r.category]||0)+Number(r.amount||0)); });
+    h='<h2>Income - '+monthLabel(S.selectedMonth)+'</h2>'+pills(Object.entries(by).map(([k,v])=>[k,fmt(v)]))+'<h3>Last 5</h3>'+last5(monthRows(S.income)).map(r=>'<div class="pill"><span>'+esc(r.date)+' · '+esc(r.details||'')+'</span><b>'+fmt(r.amount)+'</b></div>').join('')+'<div class="pill"><span>All time income</span><b>'+fmt(C.allInc)+'</b></div>';
+  } else if(id==='expense'){
+    const by={}; monthRows(S.expenses).forEach(r=>{ by[r.category]=round2((by[r.category]||0)+Number(r.amount||0)); });
+    h='<h2>Expense - '+monthLabel(S.selectedMonth)+'</h2><div class="note">All categories (including rent and mess) - total expense. Pace warnings apply only to personal categories.</div>'+pills(Object.entries(by).map(([k,v])=>[k,fmt(v)]))+'<h3>Last 5</h3>'+last5(monthRows(S.expenses)).map(r=>'<div class="pill"><span>'+esc(r.date)+' · '+esc(r.details||'')+'</span><b>'+fmt(r.amount)+'</b></div>').join('')+'<div class="pill"><span>All time expense</span><b>'+fmt(C.allExp)+'</b></div>';
+  } else if(id==='invest'){
+    const sip = S.investments.find(x=>/shanta/i.test(x.name||'')) || {};
+    const sipCost = round2(Number(sip.shares||0)*Number(sip.avg_cost||0));
+    const sipVal = round2(Number(sip.shares||0)*Number(sip.current_price||0));
+    const brac = S.investments.filter(x=>!/shanta/i.test(x.name||''));
+    const bracCost = round2(brac.reduce((a,x)=>a+Number(x.shares||0)*Number(x.avg_cost||0),0));
+    const bracVal = round2(brac.reduce((a,x)=>a+Number(x.shares||0)*Number(x.current_price||0),0));
+    const lastInv = last5(S.investTx);
+    h='<h2>Total Investment</h2><div class="note">Your total investment across all time.</div>'
+      +'<div class="pill"><span>Shanta SIP cost</span><b>'+fmt(sipCost)+'</b></div>'
+      +'<div class="pill"><span>Shanta SIP current value</span><b>'+fmt(sipVal)+'</b></div>'
+      +'<div class="pill"><span>BRAC EPL cost</span><b>'+fmt(bracCost)+'</b></div>'
+      +'<div class="pill"><span>BRAC EPL current value</span><b>'+fmt(bracVal)+'</b></div>'
+      +'<div class="pill"><span><b>Total cost</b></span><b>'+fmt(C.invCost)+'</b></div>'
+      +'<div class="pill"><span><b>Total current value</b></span><b>'+fmt(C.invVal)+'</b></div>'
+      +'<div class="pill"><span>'+monthLabel(S.selectedMonth)+' new investment</span><b>'+fmt(C.investM)+'</b></div>'
+      +'<h3>Last 5</h3>'+(lastInv.length?lastInv.map(r=>'<div class="pill"><span>'+esc(r.date)+' · '+esc(r.details||'')+'</span><b>'+fmt(r.amount)+'</b></div>').join(''):'<div class="empty">No investment entries yet.</div>');
+  } else if(id==='savings'){
+    const months=[...S.months].reverse();
+    h='<h2>Savings per month</h2>'+months.map(k=>{ const inc=S.income.filter(r=>String(r.date).slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0); const ex=S.expenses.filter(r=>String(r.date).slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0); const iv=S.investTx.filter(r=>String(r.date).slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0); return '<div class="pill"><span>'+monthLabel(k)+'</span><b>'+fmt(inc-ex-iv)+'</b></div>'; }).join('');
+  } else if(id==='rate'){
+    h='<h2>Savings rate per month</h2>'+[...S.months].reverse().map(k=>{ const inc=S.income.filter(r=>String(r.date).slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0); const ex=S.expenses.filter(r=>String(r.date).slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0); const iv=S.investTx.filter(r=>String(r.date).slice(0,7)===k).reduce((a,r)=>a+Number(r.amount||0),0); const sv=inc-ex-iv; return '<div class="pill"><span>'+monthLabel(k)+' (income '+fmt(inc)+')</span><b>'+(inc>0?Math.round(sv/inc*1000)/10:0)+'%</b></div>'; }).join('');
+  } else if(id==='cash'){
+    h='<h2>Cash in Hand</h2>'+S.accounts.filter(a=>!/city bank/i.test(a.name) && !/epl|shanta/i.test(a.name)).map(a=>'<div class="pill"><span>'+esc(a.name)+'</span><b>'+fmt(a.balance)+'</b></div>').join('')+'<div class="pill"><span><b>Total (daan and broker cash excluded)</b></span><b>'+fmt(C.cashInHand)+'</b></div>';
+  } else if(id==='allbal'){
+    h='<h2>All-Time Cash Flow</h2><div class="note">Income minus expense minus invested. This is a cash-flow remainder, not net worth: loans, Daan and opening balances are not included.</div><div class="pill"><span>Total income</span><b>'+fmt(C.allInc)+'</b></div><div class="pill"><span>Total expense</span><b>'+fmt(C.allExp)+'</b></div><div class="pill"><span>Total invested</span><b>'+fmt(C.allInv)+'</b></div><div class="pill"><span><b>Balance</b></span><b>'+fmt(C.allBal)+'</b></div>';
+  } else if(id==='invval'){
+    /* GPT Round 4: show "Price missing" instead of 0.00 when the price is
+       unknown, so a missing price is never mistaken for a worthless holding. */
+    h='<h2>Holdings Detail</h2>'+S.investments.map(s=>{ const p = (s.current_price==null||s.current_price==='') ? 'Price missing' : fmt(Number(s.shares||0)*Number(s.current_price||0)); return '<div class="pill"><span>'+esc(s.name)+' ('+fmt(s.shares)+')</span><b>'+p+'</b></div>'; }).join('');
+  } else if(id==='owed'){
+    h='<h2>People Who Owe You</h2>'+C.owedList.map(p=>'<div class="pill"><span>'+esc(p.name)+'</span><b>'+fmt(p.amount)+'</b></div>').join('')+'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.owedTotal)+'</b></div>';
+  } else if(id==='owe'){
+    h='<h2>People You Owe</h2>'+C.oweList.map(p=>'<div class="pill"><span>'+esc(p.name)+'</span><b>'+fmt(p.amount)+'</b></div>').join('')+'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.oweTotal)+'</b></div><div class="note">Net: '+(C.netOwe>0?'you owe '+fmt(C.netOwe):'you are owed '+fmt(Math.abs(C.netOwe)))+'</div>';
+  } else if(id==='loanNet'){
+    const net = round2(C.owedTotal - C.oweTotal);
+    h='<h2>Net Loan</h2><div class="pill"><span>I Receive</span><b>'+fmt(C.owedTotal)+'</b></div><div class="pill"><span>I Owe</span><b>'+fmt(C.oweTotal)+'</b></div><div class="pill"><span><b>Net</b></span><b>'+(net>=0?'+ ':'- ')+fmt(Math.abs(net))+'</b></div><div class="note">'+(net>=0?'Overall you will receive.':'Overall you will pay.')+'</div>';
+  } else if(id==='budget' || id==='remaining'){
+    h='<h2>Monthly Budget - all categories</h2>'+Object.entries(C.perCat).map(([n,c])=>'<div class="pill"><span>'+esc(n)+'</span><b>'+fmt(c.spent)+' / '+fmt(c.budget)+'</b></div>').join('')+'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.budgetSpent)+' / '+fmt(C.budgetTotal)+'</b></div><div class="note">Rent, mess groceries and mess others count in the budget but do not trigger pace warnings (once-a-month expenses). To change, go to Menu → Settings → Budget Settings.</div>';
+  } else if(id==='daily'){
+    h='<h2>Daily Spendable</h2><div class="note">How much you can spend per day for the rest of the month, from the full budget (all categories).</div>'
+      +'<div class="pill"><span>Monthly budget (all categories)</span><b>'+fmt(C.budgetTotal)+'</b></div>'
+      +'<div class="pill"><span>Spent so far</span><b>'+fmt(C.budgetSpent)+'</b></div>'
+      +'<div class="pill"><span>Remaining</span><b>'+fmt(C.budgetRemaining)+'</b></div>'
+      +'<div class="pill"><span>Days left in month</span><b>'+C.daysLeft+'</b></div>'
+      +'<div class="pill"><span><b>Daily spendable</b></span><b>'+fmt(C.budgetDaily)+'</b></div>'
+      +(C.pace ? '<div class="note">Personal pace: projected '+fmt(C.pace.projected)+' against a personal budget of '+fmt(C.pace.budget)+'.</div>' : '<div class="note">This is a past month, so there are no days left.</div>');
+  } else if(id==='carry'){
+    h='<h2>Carry-over Balance</h2><div class="note">Each month: budget minus spent. The monthly budget never grows; this only shows whether you are ahead (+) or behind (-) overall. The current month is still in progress.</div>'
+      + C.carryMonths.map(m=>'<div class="pill"><span>'+monthLabel(m.month)+(m.isCurrent?' (in progress)':'')+'</span><b>'+(m.carry>=0?'+ ':'- ')+fmt(Math.abs(m.carry))+'</b></div>').join('')
+      +'<div class="pill"><span><b>Total carry-over</b></span><b>'+(C.carryTotal>=0?'+ ':'- ')+fmt(Math.abs(C.carryTotal))+'</b></div>';
+  } else if(id==='invcost'){
+    h='<h2>Investment Cost</h2><div class="note">What you paid for each holding (units x average cost).</div>'
+      +S.investments.map(s=>'<div class="pill"><span>'+esc(s.name)+'</span><b>'+fmt(round2(Number(s.shares||0)*Number(s.avg_cost||0)))+'</b></div>').join('')
+      +'<div class="pill"><span><b>Total cost</b></span><b>'+fmt(C.invCost)+'</b></div>';
+  } else if(id==='invval2'){
+    h='<h2>Current Value</h2><div class="note">What each holding is worth now (units x current price / NAV).</div>'
+      +S.investments.map(s=>{ const p = (s.current_price==null||s.current_price==='') ? 'Price missing' : fmt(round2(Number(s.shares||0)*Number(s.current_price||0))); return '<div class="pill"><span>'+esc(s.name)+'</span><b>'+p+'</b></div>'; }).join('')
+      +'<div class="pill"><span><b>Total value</b></span><b>'+fmt(C.invVal)+'</b></div>'
+      +'<div class="pill"><span>Gain / Loss</span><b>'+fmt(round2(C.invVal-C.invCost))+'</b></div>';
+  } else if(id==='invgain'){
+    const gain = round2(C.invVal-C.invCost);
+    h='<h2>Gain / Loss</h2><div class="note">Unrealised gain or loss per holding.</div>'
+      +S.investments.map(s=>{ const cost=round2(Number(s.shares||0)*Number(s.avg_cost||0)), val=round2(Number(s.shares||0)*Number(s.current_price||0)), g=round2(val-cost), gp=cost?Math.round(g/cost*1000)/10:0; return '<div class="pill"><span>'+esc(s.name)+'</span><b>'+(g>=0?'+ ':'- ')+fmt(Math.abs(g))+' ('+gp+'%)</b></div>'; }).join('')
+      +'<div class="pill"><span><b>Total</b></span><b>'+(gain>=0?'+ ':'- ')+fmt(Math.abs(gain))+'</b></div>';
+  } else if(id==='daan'){
+    const lastDaan = S.daan.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+    h='<h2>Daan Fund (City Bank)</h2><div class="note">Donations are fully separate: this money only comes from City Bank. It is not counted as an expense or in the main balance.</div>'
+      +'<div class="pill"><span>City Bank balance</span><b>'+fmt(C.cityBal)+'</b></div>'
+      +'<div class="pill"><span>Monthly donation (5% of salary '+fmt(C.salary)+')</span><b>'+fmt(C.daanMonthly)+'</b></div>'
+      +'<div class="pill"><span>Auto to As-Sunnah</span><b>'+fmt(C.dailyAuto)+' / day</b></div>'
+      /* B3 / F12 (Claude + GPT, 11 Dec 2026): the auto-daan schedule is not
+         a confirmed payment. Show scheduled, paid and pending separately. */
+      +'<div class="pill"><span>Auto-daan scheduled</span><b>'+fmt(C.daanAutoTotal)+'</b></div>'
+      +'<div class="pill"><span>Auto-daan paid (recorded)</span><b>'+fmt(C.daanAutoPaid)+'</b></div>'
+      +'<div class="pill"><span>Auto-daan still to pay</span><b>'+fmt(C.daanAutoPending)+'</b></div>'
+      +'<div class="pill"><span>Balance will last about</span><b>'+C.daysCover+' days</b></div>'
+      +'<div class="pill"><span>Total deposited</span><b>'+fmt(C.daanDeposits)+'</b></div>'
+      +'<div class="pill"><span>Total donated (recorded)</span><b>'+fmt(C.daanGiven)+'</b></div>'
+      +'<h3>Last 5 entries</h3>'+(lastDaan.length?lastDaan.map(d=>'<div class="pill"><span>'+esc(d.date)+' · '+esc(d.type)+(d.section?' · '+esc(d.section):'')+'</span><b>'+fmt(d.amount)+'</b></div>').join(''):'<div class="empty">No daan entries yet.</div>');
+  } else if(id==='dsex' || id==='dses' || id==='ds30' || id==='turn'){
+    const idxMap = {dsex:0, dses:1, ds30:2, turn:3};
+    const ix = MARKET_SNAPSHOT.indices[idxMap[id]];
+    h='<h2>'+esc(ix.label)+'</h2><div class="note">Snapshot as of '+MARKET_SNAPSHOT.date+' (from the Sheet). The database market table is empty, so live updates are pending.</div>'
+      +'<div class="pill"><span>'+esc(ix.label)+'</span><b>'+fmt(ix.value)+(id==='turn'?' mn':'')+'</b></div>'
+      +'<div class="pill"><span>Change</span><b>'+esc(ix.change)+'</b></div>'
+      +(id==='turn' ? '<div class="note">Total value of shares traded on the Dhaka Stock Exchange that day.</div>' : '<div class="note">DSE closed Friday and Saturday.</div>');
+  } else { return; }
+  openModal(h);
+}
+/* ================= detail modals (everything tappable) ================= */
+function rowsFor(rows, key){ return rows.filter(r=>String(r.date||'').slice(0,7)===key); }
+function openCategoryModal(name){
+  const C = compute();
+  const c = C.perCat[name] || {budget:0, spent:0, isFixed:false};
+  const rows = monthRows(S.expenses).filter(e=>e.category===name).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const rem = round2(c.budget-c.spent);
+  const pct = c.budget>0 ? Math.round(c.spent/c.budget*100) : 0;
+  let h='<h2>'+esc(name)+'</h2><div class="note">'+monthLabel(S.selectedMonth)+' · '+(c.isFixed?'Once-a-month category (no pace warning).':'Personal category.')+'</div>'
+    +'<div class="pill"><span>Budget</span><b>'+fmt(c.budget)+'</b></div>'
+    +'<div class="pill"><span>Spent</span><b>'+fmt(c.spent)+' ('+pct+'%)</b></div>'
+    +'<div class="pill"><span>Remaining</span><b>'+fmt(rem)+'</b></div>'
+    +'<h3>Entries this month ('+rows.length+')</h3>'
+    +(rows.length?'<div class="table-wrap"><table><tr><th>Date</th><th>Details</th><th class="num">Amount</th></tr>'+rows.map(r=>'<tr><td>'+esc(dMon(new Date(r.date)))+'</td><td>'+esc(r.details||'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td></tr>').join('')+'</table></div>':'<div class="empty">No entries this month.</div>');
+  openModal(h);
+}
+function openAccountModal(name){
+  const a = S.accounts.find(x=>x.name===name);
+  if(!a){ toast('Account not found.'); return; }
+  const isDaan=/city bank/i.test(name);
+  const rows=[];
+  S.expenses.forEach(r=>{ if(r.account===name) rows.push({date:r.date, label:'Expense · '+(r.category||''), det:r.details||'', amt:-Number(r.amount||0)}); });
+  S.income.forEach(r=>{ if(r.account===name) rows.push({date:r.date, label:'Income · '+(r.category||''), det:r.details||'', amt:Number(r.amount||0)}); });
+  S.investTx.forEach(r=>{ if(r.account===name) rows.push({date:r.date, label:'Invest', det:r.details||'', amt:-Number(r.amount||0)}); });
+  S.transfers.forEach(r=>{ if(r.from_account===name) rows.push({date:r.date, label:'Transfer to '+r.to_account, det:r.note||'', amt:-Number(r.amount||0)}); if(r.to_account===name) rows.push({date:r.date, label:'Transfer from '+r.from_account, det:r.note||'', amt:Number(r.amount||0)}); });
+  S.loans.forEach(r=>{ if(r.account===name){ const t=String(r.type||'').toLowerCase(); const out=(t==='lent'||t==='repayment'); rows.push({date:r.date, label:'Loan · '+r.type+' · '+r.person, det:r.note||'', amt: out?-Number(r.amount||0):Number(r.amount||0)}); } });
+  if(isDaan) S.daan.forEach(r=>{ rows.push({date:r.date, label:'Daan · '+r.type, det:(r.section||'')+(r.note?' · '+r.note:''), amt: r.type==='deposit'?Number(r.amount||0):-Number(r.amount||0)}); });
+  rows.sort((x,y)=>String(y.date).localeCompare(String(x.date)));
+  const last = rows.slice(0,10);
+  let h='<h2>'+esc(name)+'</h2>'
+    +'<div class="pill"><span>Balance</span><b>'+fmt(a.balance)+'</b></div>'
+    +(a.note?'<div class="note">'+esc(a.note)+'</div>':'')
+    +(isDaan?'<div class="note">Daan fund: separate from the main balance. The daily auto-deduction of '+fmt(Number(settingsGet('daily_auto','20'))||20)+' is derived from 1 Dec 2026, not a row here.</div>':'')
+    +'<div class="note">The balance includes the opening balance, so these rows alone do not add up to it.</div>'
+    +'<h3>Recent transactions ('+rows.length+' total, showing '+last.length+')</h3>'
+    +(last.length?'<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>'+last.map(r=>'<tr><td>'+esc(dMon(new Date(r.date)))+'</td><td>'+esc(r.label)+(r.det?' · '+esc(r.det):'')+'</td><td class="num"><b>'+(r.amt>=0?'+ ':'- ')+fmt(Math.abs(r.amt))+'</b></td></tr>').join('')+'</table></div>':'<div class="empty">No transactions for this account.</div>');
+  openModal(h);
+}
+function findHolding(name){
+  const n = String(name||'');
+  return S.investments.find(x=>x.name===n) || S.investments.find(x=>(x.symbol||'').toUpperCase()===n.toUpperCase()) || null;
+}
+function openHoldingModal(name){
+  const s = findHolding(name);
+  if(!s){ toast('Holding not found.'); return; }
+  const cost=round2(Number(s.shares||0)*Number(s.avg_cost||0)), val=round2(Number(s.shares||0)*Number(s.current_price||0)), g=round2(val-cost), gp=cost?Math.round(g/cost*1000)/10:0;
+  const sym = String(s.symbol||s.name||'').toUpperCase();
+  const snap = MARKET_SNAPSHOT.holdings[sym];
+  const div = S.dividends.find(d=>String(d.company||'').toUpperCase()===sym);
+  // Dividend display status (Masum, 10 Dec 2026): the dividends table still says
+  // 'upcoming' for LHB, but the money already arrived (31.45 recorded 8 Dec). The
+  // modal must not show 'upcoming' for a dividend that is already recorded as
+  // Dividend income. Use the same divReceived set that hides it from the
+  // upcoming list, instead of the raw stored status.
+  const divStatus = div ? (compute().divReceived.has(sym) ? 'received' : div.status) : null;
+  let h='<h2>'+esc(s.name)+'</h2>'
+    +'<div class="pill"><span>Quantity</span><b>'+fmt(s.shares)+'</b></div>'
+    +'<div class="pill"><span>Average cost</span><b>'+fmt(s.avg_cost)+'</b></div>'
+    +'<div class="pill"><span>Current price / NAV</span><b>'+fmt(s.current_price)+'</b></div>'
+    +'<div class="pill"><span>Total cost</span><b>'+fmt(cost)+'</b></div>'
+    +'<div class="pill"><span>Current value</span><b>'+fmt(val)+'</b></div>'
+    +'<div class="pill"><span>Gain / Loss</span><b>'+(g>=0?'+ ':'- ')+fmt(Math.abs(g))+' ('+gp+'%)</b></div>';
+  if(s.kind) h+='<div class="pill"><span>Type</span><b>'+esc(s.kind)+'</b></div>';
+  if(s.note) h+='<div class="note">'+esc(s.note)+'</div>';
+  if(snap) h+='<div class="note">Verdict: '+esc(snap.verdict)+' · '+(snap.halal?'Halal':'Not halal')+' · '+esc(snap.reason)+'</div>';
+  if(div) h+='<div class="pill"><span>Dividend ('+esc(divStatus)+')</span><b>'+fmt(div.amount)+' on '+esc(div.payment_date)+'</b></div>';
+  if(/shanta/i.test(s.name||'')){
+    const sipDay=settingsGet('sip_day','15'), sipAmt=Number(settingsGet('sip_amount','2000'))||2000;
+    h+='<div class="note">SIP '+fmt(sipAmt)+' Taka every month, on the '+sipDay+'th.</div>';
+  }
+  openModal(h);
+}
+function openPersonModal(name){
+  const k = String(name||'').trim().toLowerCase();
+  const norm = s => String(s||'').trim().toLowerCase();
+  const p = S.loanPeople.find(x=>norm(x.name)===k);
+  const rows = S.loans.filter(l=>norm(l.person)===k).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const b = {owedToYou:0, youOwe:0};
+  if(p){ b.owedToYou=Number(p.opening_owed_to_you||0); b.youOwe=Number(p.opening_you_owe||0); }
+  rows.forEach(l=>{ const amt=Number(l.amount||0), t=String(l.type||'').toLowerCase();
+    if(t==='lent') b.owedToYou=round2(b.owedToYou+amt);
+    else if(t==='received back') b.owedToYou=round2(b.owedToYou-amt);
+    else if(t==='borrowed') b.youOwe=round2(b.youOwe+amt);
+    else if(t==='repayment'||t==='repaid') b.youOwe=round2(b.youOwe-amt);
+  });
+  let h='<h2>'+esc(name)+'</h2>'
+    +'<div class="pill"><span>They owe you</span><b>'+fmt(b.owedToYou)+'</b></div>'
+    +'<div class="pill"><span>You owe them</span><b>'+fmt(b.youOwe)+'</b></div>'
+    +'<h3>All movements ('+rows.length+')</h3>'
+    +(rows.length?'<div class="table-wrap"><table><tr><th>Date</th><th>Type</th><th class="num">Amount</th></tr>'+rows.map(l=>'<tr><td>'+esc(dMon(new Date(l.date)))+'</td><td>'+esc(l.type)+(l.note?' · '+esc(l.note):'')+(docRef(l)?' <a class="doc" href="javascript:void(0)" onclick="openReceipt(\''+esc(docRef(l)).replace(/'/g,'\\\'')+'\')">Photo</a>':'')+'</td><td class="num"><b>'+fmt(l.amount)+'</b></td></tr>').join('')+'</table></div>':'<div class="empty">No loan movements recorded.</div>');
+  openModal(h);
+}
+function openDividendModal(company){
+  const C = compute();
+  if(!company){
+    let h='<h2>Upcoming Dividends</h2>'
+      + (C.upcomingDivs.length ? C.upcomingDivs.map(d=>'<div class="pill tap" data-co="'+esc(d.company)+'" onclick="openDividendModal(this.dataset.co)"><span>'+esc(d.company)+'</span><b>'+fmt(d.amount)+' on '+esc(d.payment_date)+'</b></div>').join('') : '<div class="empty">No upcoming dividends.</div>');
+    const rec = S.dividends.filter(d=>d.status==='received');
+    if(rec.length) h+='<h3>Received</h3>'+rec.map(d=>'<div class="pill"><span>'+esc(d.company)+'</span><b>'+fmt(d.amount)+'</b></div>').join('');
+    openModal(h); return;
+  }
+  const d = S.dividends.find(x=>String(x.company||'').toUpperCase()===String(company).toUpperCase());
+  if(!d){ toast('Dividend not found.'); return; }
+  const received = S.income.some(r=>String(r.category||'').toLowerCase()==='dividend' && String(r.details||'').trim().split(/\s+/)[0].toUpperCase()===String(company).toUpperCase());
+  let h='<h2>'+esc(d.company)+' Dividend</h2>'
+    +'<div class="pill"><span>Amount</span><b>'+fmt(d.amount)+'</b></div>'
+    +(d.gross_amount!=null?'<div class="pill"><span>Gross amount</span><b>'+fmt(d.gross_amount)+'</b></div>':'')
+    +(d.tax!=null?'<div class="pill"><span>Tax</span><b>'+fmt(d.tax)+'</b></div>':'')
+    +'<div class="pill"><span>Payment date</span><b>'+esc(d.payment_date||'')+'</b></div>'
+    +'<div class="pill"><span>Status</span><b>'+esc(d.status||'')+'</b></div>'
+    +(d.note?'<div class="note">'+esc(d.note)+'</div>':'')
+    +'<div class="note">'+(received?'This dividend is already recorded as Dividend income.':'Not received yet. Dividends are reinvested, not spent.')+'</div>';
+  openModal(h);
+}
+function openMonthModal(key){
+  const inc=rowsFor(S.income,key).reduce((a,r)=>a+Number(r.amount||0),0);
+  const exp=rowsFor(S.expenses,key).reduce((a,r)=>a+Number(r.amount||0),0);
+  const inv=rowsFor(S.investTx,key).reduce((a,r)=>a+Number(r.amount||0),0);
+  const sav=round2(inc-exp-inv);
+  const rate=inc>0?Math.round(sav/inc*1000)/10:0;
+  const by={}; rowsFor(S.expenses,key).forEach(e=>{ by[e.category]=round2((by[e.category]||0)+Number(e.amount||0)); });
+  const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,3);
+  let h='<h2>'+monthLabel(key)+'</h2>'
+    +'<div class="pill"><span>Income</span><b>'+fmt(inc)+'</b></div>'
+    +'<div class="pill"><span>Expense</span><b>'+fmt(exp)+'</b></div>'
+    +'<div class="pill"><span>Invested</span><b>'+fmt(inv)+'</b></div>'
+    +'<div class="pill"><span>Savings</span><b>'+fmt(sav)+'</b></div>'
+    +'<div class="pill"><span>Savings rate</span><b>'+rate+'%</b></div>'
+    +(top.length?'<h3>Top expenses</h3>'+top.map(([n,v])=>'<div class="pill"><span>'+esc(n)+'</span><b>'+fmt(v)+'</b></div>').join(''):'');
+  openModal(h);
+}
+function openSipModal(){
+  const sip = S.investments.find(x=>/shanta/i.test(x.name||'')) || {};
+  const sipDay=Number(settingsGet('sip_day','15'))||15, sipAmt=Number(settingsGet('sip_amount','2000'))||2000, sipFund=settingsGet('sip_fund','Shanta Amanah Shariah Fund');
+  const paidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===monthKey(todayDhaka()) && /sip|shanta/i.test((r.category||'')+' '+(r.details||'')));
+  const t=todayDhaka();
+  let next = new Date(t.getFullYear(), t.getMonth(), sipDay);
+  if(dstr(next)<dstr(t)) next = new Date(t.getFullYear(), t.getMonth()+1, sipDay);
+  let h='<h2>Shanta SIP</h2>'
+    +'<div class="pill"><span>Fund</span><b>'+esc(sipFund)+'</b></div>'
+    +'<div class="pill"><span>Monthly amount</span><b>'+fmt(sipAmt)+'</b></div>'
+    +'<div class="pill"><span>Day of month</span><b>'+sipDay+'th</b></div>'
+    +'<div class="pill"><span>Next SIP</span><b>'+esc(dMon(next))+'</b></div>'
+    +'<div class="pill"><span>Paid this month</span><b>'+(paidThisMonth?'Yes':'Not yet')+'</b></div>';
+  if(sip.name){
+    h+='<div class="pill"><span>Units</span><b>'+fmt(sip.shares)+'</b></div>'
+      +'<div class="pill"><span>Average cost</span><b>'+fmt(sip.avg_cost)+'</b></div>'
+      +'<div class="pill"><span>NAV</span><b>'+fmt(sip.current_price)+'</b></div>'
+      +'<div class="pill"><span>Current value</span><b>'+fmt(round2(Number(sip.shares||0)*Number(sip.current_price||0)))+'</b></div>';
+  }
+  openModal(h);
+}
+function openWatchModal(symbol){
+  const sym = String(symbol||'').toUpperCase();
+  const live = (S.market||[]).find(r=>String(r.symbol||'').toUpperCase()===sym);
+  const snap = MARKET_SNAPSHOT.watchlist.find(r=>r.symbol===sym);
+  if(!live && !snap){ toast('Symbol not found.'); return; }
+  const verdict = live ? verdictEn(live.verdict) : snap.verdict;
+  const halal = live ? !!live.is_halal : snap.halal;
+  const reason = live ? String(live.verdict||'') : snap.reason;
+  const price = snap ? snap.price : null;
+  const sessions = live ? live.sessions : (snap ? snap.sessions : null);
+  let h='<h2>'+esc(sym)+'</h2>'
+    +'<div class="note">'+(live?'Live data from the database.':'Snapshot as of '+MARKET_SNAPSHOT.date+' (from the Sheet). The database market table is empty, so live updates are pending.')+'</div>'
+    +(price!=null?'<div class="pill"><span>Price</span><b>'+fmt(price)+'</b></div>':'')
+    +(sessions!=null?'<div class="pill"><span>History</span><b>'+sessions+' sessions</b></div>':'')
+    +'<div class="pill"><span>Verdict</span><b>'+esc(verdict)+'</b></div>'
+    +'<div class="pill"><span>Halal</span><b>'+(halal?'Halal':'Not halal')+'</b></div>'
+    +'<div class="note">'+esc(reason)+'</div>';
+  openModal(h);
+}
+function openTxModal(i){
+  const r = LAST_RECENT[i];
+  if(!r){ return; }
+  const sign = r._t==='Income' ? '+ ' : '- ';
+  let h='<h2>'+esc(r._t)+' - '+esc(dMon(new Date(r.date)))+'</h2>'
+    +'<div class="pill"><span>Category</span><b>'+esc(r.category||'')+'</b></div>'
+    +'<div class="pill"><span>Details</span><b>'+esc(r.details||'-')+'</b></div>'
+    +'<div class="pill"><span>Amount</span><b>'+sign+fmt(r.amount)+'</b></div>'
+    +(r.account?'<div class="pill"><span>Account</span><b>'+esc(r.account)+'</b></div>':'')
+    +(r.payment_method?'<div class="pill"><span>Payment method</span><b>'+esc(r.payment_method)+'</b></div>':'');
+  const docUrl = docRef(r);
+  if(docUrl) h+='<div class="pill"><span>Receipt photo</span><b><a class="doc" href="javascript:void(0)" onclick="openReceipt(\''+esc(docUrl).replace(/'/g,'\\\'')+'\')">Open photo</a></b></div>';
+  if(r.note && !/^https?:\/\//.test(String(r.note).trim())) h+='<div class="note">'+esc(r.note)+'</div>';
+  openModal(h);
+}
+function openPaceModal(){
+  const C = compute();
+  if(!C.pace && !C.paceAlerts.length){ toast('No pace data for this month.'); return; }
+  let h='<h2>Pace - '+monthLabel(S.selectedMonth)+'</h2><div class="note">Personal categories only. Fixed once-a-month categories (Rent, Groceries (Mess), Mess Others) never trigger a pace warning.</div>';
+  if(C.pace) h+='<div class="pill"><span>Personal spent so far</span><b>'+fmt(C.pace.spent)+'</b></div><div class="pill"><span>Personal budget</span><b>'+fmt(C.pace.budget)+'</b></div><div class="pill"><span>Projected at month end</span><b>'+fmt(C.pace.projected)+'</b></div><div class="pill"><span>Days elapsed</span><b>'+C.pace.daysElapsed+' of '+C.pace.daysInMonth+'</b></div>';
+  if(C.paceAlerts.length) h+='<h3>Categories over pace</h3>'+C.paceAlerts.map(a=>'<div class="pill"><span>'+esc(a.category)+'</span><b>'+fmt(a.spent)+' / '+fmt(a.budget)+' ('+a.pct+'%)</b></div><div class="note">Projected '+fmt(a.projected)+' by month end.</div>').join('');
+  else h+='<div class="note">No category is over pace right now.</div>';
+  openModal(h);
+}
+function openTodayModal(){
+  const today = dstr(todayDhaka());
+  const inc = S.income.filter(r=>r.date===today);
+  const exp = S.expenses.filter(r=>r.date===today);
+  const ti = round2(inc.reduce((a,r)=>a+Number(r.amount||0),0));
+  const te = round2(exp.reduce((a,r)=>a+Number(r.amount||0),0));
+  let h='<h2>Today\'s Expense ('+dMon(new Date())+')</h2>'
+    +'<span class="daan-pill">Today\'s Income<b>'+fmt(ti)+'</b></span>'
+    +'<span class="daan-pill">Today\'s Expense<b>'+fmt(te)+'</b></span>'
+    +'<span class="daan-pill">Today\'s Savings<b>'+fmt(round2(ti-te))+'</b></span>';
+  const rows=[...inc.map(r=>({...r,_t:'Income'})),...exp.map(r=>({...r,_t:'Expense'}))];
+  h += rows.length ? '<div class="table-wrap"><table><tr><th>Category</th><th>Details</th><th class="num">Amount</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.category)+'</td><td>'+esc(r.details||'')+'</td><td class="num"><b>'+fmt(r.amount)+'</b></td></tr>').join('')+'</table></div>' : '<div class="empty">No transactions today.</div>';
+  openModal(h);
+}
+
+/* ================= entry forms ================= */
+let entryType='expense';
+const ACCT_NAMES = ()=> S.accounts.map(a=>a.name);
+const EXP_CATS = ()=> S.categories.filter(c=>c.kind!=='income').map(c=>c.name);
+function opt(list, sel){ return list.map(v=>'<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(v)+'</option>').join(''); }
+// Source (account) select: always starts with an empty "pick one" option so the
+// user MUST actively choose a source. No pre-selected default.
+function optSrc(list){ return '<option value="">Choose source...</option>'+opt(list); }
+function acctExists(name){ return S.accounts.some(a=>a.name===name); }
+function entryTabsHtml(){
+  const types=[['expense','Expense'],['income','Income'],['transfer','Transfer'],['loan','Loan'],['daan','Donation']];
+  return '<div class="entry-tabs" id="entryTabs">'+types.map(([v,l])=>'<button data-form="'+v+'"'+(v===entryType?' class="active"':'')+'>'+l+'</button>').join('')+'</div>';
+}
+/* ================= receipt image (Supabase Storage, compressed) ================= */
+// Receipts live in the public Supabase Storage bucket "receipts", so a memo link
+// opens directly with no Google sign-in. Images are compressed in the browser
+// before upload, readability-first: max 1600px on the long side, JPEG quality
+// 0.8, so bank names, amounts and transaction IDs stay sharp. A 2-5 MB phone
+// photo becomes roughly 200-500 KB. Already-small images (under 300 KB) are
+// uploaded as-is. If compression fails, the original is uploaded instead.
+const RECEIPTS_BUCKET = 'receipts';
+let entryImage = null; // File/Blob ready to upload (compressed if it was large)
+function loadImageFile(file){
+  return new Promise((resolve, reject)=>{
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = ()=>{ URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = ()=>{ URL.revokeObjectURL(url); reject(new Error('image load failed')); };
+    img.src = url;
+  });
+}
+async function compressImage(file){
+  if(!file || !file.type || file.type.indexOf('image/')!==0) return file;
+  if(file.size <= 300*1024) return file; // already small, upload as-is
+  try{
+    const img = await loadImageFile(file);
+    const maxSide = 1600;
+    const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+    const cw = Math.max(1, Math.round(img.naturalWidth*scale));
+    const ch = Math.max(1, Math.round(img.naturalHeight*scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    canvas.getContext('2d').drawImage(img, 0, 0, cw, ch);
+    const blob = await new Promise(res=>canvas.toBlob(res, 'image/jpeg', 0.8));
+    if(!blob) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, '')+'.jpg', {type:'image/jpeg'});
+  }catch(e){ return file; } // compression failed: upload the original
+}
+function onEntryImagePicked(input){
+  const f = input.files && input.files[0];
+  const prev = $('#imgPreview');
+  if(!f){ entryImage = null; if(prev) prev.innerHTML=''; return; }
+  if(prev) prev.innerHTML = '<div class="note">Processing image...</div>';
+  compressImage(f).then(blob=>{
+    entryImage = blob;
+    const url = URL.createObjectURL(blob);
+    if(prev) prev.innerHTML = '<img src="'+url+'" style="max-width:100%;border-radius:10px;margin-top:8px" alt="receipt preview"><div class="note">Size: '+Math.round(blob.size/1024)+' KB (was '+Math.round(f.size/1024)+' KB). Check that the text is still clear.</div>';
+  }).catch(()=>{ entryImage = f; if(prev) prev.innerHTML = '<div class="note">Image ready to upload.</div>'; });
+}
+/* B9 (Claude, 11 Dec 2026): receipts are now PRIVATE. The bucket is not
+   public anymore, so a stored public URL would stop working and anyone
+   with the link could open it. Store only the storage PATH (not a public
+   URL). Viewing goes through openReceipt(), which creates a short-lived
+   signed URL (1 hour) for the logged-in user only. Old entries that still
+   hold a full public URL keep working: receiptPath() extracts the path
+   from them. */
+async function uploadEntryImage(){
+  if(!entryImage) return null;
+  const ext = (entryImage.name||'receipt.jpg').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g,'') || 'jpg';
+  const path = Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.'+ext;
+  const { error } = await sb.storage.from(RECEIPTS_BUCKET).upload(path, entryImage, {contentType: entryImage.type||'image/jpeg', upsert:false});
+  if(error) throw error;
+  return path;
+}
+/* Extract the storage path from a stored value: either a raw path
+   ("1702345678-abc.jpg") or an old full public URL
+   ("https://<project>.supabase.co/storage/v1/object/public/receipts/<path>"). */
+function receiptPath(stored){
+  const s = String(stored||'').trim();
+  if(!s) return '';
+  const m = s.match(/\/receipts\/(.+)$/);
+  if(m) return decodeURIComponent(m[1]);
+  if(/^https?:\/\//i.test(s)) return '';
+  return s;
+}
+/* GPT Round 4 (11 Dec 2026): the B9 fix stored raw storage paths, but the
+   render sites still required an http(s) URL, so new receipt photos never
+   showed. docRef() accepts either a full http(s) URL (old entries, external
+   links) or a safe relative storage path (new uploads). */
+function docRef(r){
+  const d = String((r && r.doc_url) || '').trim();
+  if(d && (/^https?:\/\//i.test(d) || (/^[a-zA-Z0-9._\-\/]+$/.test(d) && !d.includes('..')))) return d;
+  const n = String((r && r.note) || '').trim();
+  return /^https?:\/\//i.test(n) ? n : '';
+}
+async function openReceipt(stored){
+  const s = String(stored||'').trim();
+  const path = receiptPath(s);
+  if(path){
+    const { data, error } = await sb.storage.from(RECEIPTS_BUCKET).createSignedUrl(path, 3600);
+    if(error || !data || !data.signedUrl){ toast('Could not open the receipt: '+(error?error.message:'unknown error')); return; }
+    window.open(data.signedUrl, '_blank', 'noopener');
+    return;
+  }
+  if(/^https?:\/\//i.test(s)){ window.open(s, '_blank', 'noopener'); return; }
+  toast('Receipt link is not available.');
+}
+function openEntryMenu(){
+  openFabMenu();
+}
+function openEntryForm(type){
+  entryType = type;
+  openModal('<h2>Add New Entry</h2>'+entryTabsHtml()+'<form id="entryForm" novalidate></form>');
+  bindEntryModal();
+  renderEntryForm();
+}
+function bindEntryModal(){
+  $$('#entryTabs button').forEach(b=>{ b.onclick=()=>{ entryType=b.dataset.form; $$('#entryTabs button').forEach(x=>x.classList.toggle('active', x===b)); renderEntryForm(); }; });
+  $('#entryForm').addEventListener('submit', submitEntry);
+}
+function renderEntryForm(){
+  const form = $('#entryForm');
+  if(!form) return;
+  entryImage = null;
+  const today = dstr(todayDhaka());
+  let h='';
+  if(entryType==='expense'){
+    h = '<label>Date</label><input type="date" id="f_date" value="'+today+'">'
+      +'<label>Category</label><select id="f_category">'+opt(EXP_CATS())+'</select>'
+      +'<label>Details</label><input id="f_details" placeholder="e.g. lunch - bread roll">'
+      +'<label>Amount</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
+      +'<label>Payment method</label><select id="f_method">'+opt(['cash','Brac','Nagad','DBBL','bKash','City Bank','netBanking'],'cash')+'</select>'
+      +'<label>Source (account) (will be deducted from balance) *</label><select id="f_account" required>'+optSrc(ACCT_NAMES())+'</select>'
+      +'<label class="check-row"><input type="checkbox" id="f_onetime"> One-time expense (excluded from budget/pace)</label>'
+      +'<label>Document link (if any)</label><input id="f_doc" placeholder="https://...">';
+  } else if(entryType==='income'){
+    const cats=[...new Set(S.income.map(r=>r.category))];
+    h = '<label>Date</label><input type="date" id="f_date" value="'+today+'">'
+      +'<label>Category</label><input id="f_category" list="incCats" value="Salary" placeholder="Salary / Dividend / Refund"><datalist id="incCats">'+cats.map(c=>'<option value="'+esc(c)+'">').join('')+'</datalist>'
+      +'<label>Details</label><input id="f_details" placeholder="e.g. PTCPI Salary for November-2026">'
+      +'<label>Amount</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
+      +'<label>Source (account) (will be added to balance) *</label><select id="f_account" required>'+optSrc(ACCT_NAMES())+'</select>';
+  } else if(entryType==='transfer'){
+    h = '<label>Date</label><input type="date" id="f_date" value="'+today+'">'
+      +'<label>From which account *</label><select id="f_from" required>'+optSrc(ACCT_NAMES())+'</select>'
+      +'<label>To which account *</label><select id="f_to" required>'+optSrc(ACCT_NAMES())+'</select>'
+      +'<label>Amount</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
+      +'<label>Note</label><input id="f_details" placeholder="e.g. Brac to Cash">';
+  } else if(entryType==='loan'){
+    const people=[...new Set([...S.loanPeople.map(p=>p.name), ...S.loans.map(l=>l.person)])];
+    h = '<label>Date</label><input type="date" id="f_date" value="'+today+'">'
+      +'<label>Type</label><select id="f_type"><option value="Lent">Lent</option><option value="Received Back">Received Back</option><option value="Borrowed">Borrowed</option><option value="Repayment">Repayment</option></select>'
+      +'<label>Person</label><input id="f_person" list="loanPeople" placeholder="Enter name"><datalist id="loanPeople">'+people.map(p=>'<option value="'+esc(p)+'">').join('')+'</datalist>'
+      +'<label>Amount</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
+      +'<label>Source (account) *</label><select id="f_account" required>'+optSrc(ACCT_NAMES())+'</select>'
+      +'<label>Note</label><input id="f_details">'
+      +'<label>Document link (if any)</label><input id="f_doc" placeholder="https://...">';
+  } else if(entryType==='daan'){
+    h = '<label>Date</label><input type="date" id="f_date" value="'+today+'">'
+      +'<label>Type</label><select id="f_type" onchange="document.getElementById(\'f_from_row\').style.display = this.value===\'deposit\' ? \'\' : \'none\'"><option value="deposit">Deposit</option><option value="donation">Donation</option><option value="fee">Fee</option></select>'
+      /* B2 (Claude, 11 Dec 2026): a Deposit must come FROM a real account.
+         Before, a deposit credited City Bank without debiting anything, so
+         the same money counted twice when also recorded as a Transfer. */
+      +'<div id="f_from_row"><label>From account (where the money comes from) *</label><select id="f_account" required>'+optSrc(ACCT_NAMES().filter(n=>n!=='City Bank'))+'</select></div>'
+      +'<label>Amount</label><input id="f_amount" type="number" step="0.01" min="0" placeholder="0.00">'
+      +'<label>Section</label><input id="f_details" placeholder="e.g. As-Sunnah / Skill Development">'
+      +'<label>Note</label><input id="f_note">';
+  }
+  h += '<label>Memo / receipt photo (if any)</label><input type="file" id="f_img" accept="image/*" onchange="onEntryImagePicked(this)"><div id="imgPreview"></div>';
+  h += '<button class="btn-primary" type="submit">Save Entry</button>';
+  form.innerHTML = h;
+}
+function syncLocalAccountBalance(name, newBalance){
+  const a = S.accounts.find(x => x.name === name);
+  if(a && newBalance != null){
+    a.balance = round2(newBalance);
+  }
+}
+async function submitEntry(e){
+  e.preventDefault();
+  const btn = $('#entryForm .btn-primary');
+  btn.disabled = true;
+  try{
+    const date = $('#f_date').value;
+    const amount = round2(Number($('#f_amount').value));
+    if(!date || !(amount > 0)){ toast('Please check the date and amount.'); btn.disabled = false; return; }
+
+    let imgUrl = null;
+    if(entryImage){
+      try{ imgUrl = await uploadEntryImage(); }
+      catch(err){ toast('Photo upload failed: ' + err.message + '. Entry is saving without a photo.'); }
+    }
+
+    if(entryType === 'expense'){
+      const category = $('#f_category').value;
+      const details = $('#f_details').value.trim();
+      const method = $('#f_method').value;
+      const account = $('#f_account').value;
+      if(!account){ toast('Please choose a source (account).'); btn.disabled = false; return; }
+      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled = false; return; }
+      const one = $('#f_onetime').checked;
+      const doc = imgUrl || ($('#f_doc').value.trim() || null);
+
+      const { data, error } = await sb.rpc('add_expense', {
+        p_date: date,
+        p_category: category,
+        p_details: details,
+        p_amount: amount,
+        p_payment_method: method,
+        p_account: account,
+        p_is_one_time: one,
+        p_doc_url: doc
+      });
+      if(error) throw error;
+      if(data) syncLocalAccountBalance(account, data.new_balance);
+
+    } else if(entryType === 'income'){
+      const category = $('#f_category').value.trim();
+      const details = $('#f_details').value.trim();
+      const account = $('#f_account').value;
+      if(!account){ toast('Please choose a source (account).'); btn.disabled = false; return; }
+      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_income', {
+        p_date: date,
+        p_category: category,
+        p_details: details,
+        p_amount: amount,
+        p_payment_method: '',
+        p_account: account,
+        p_note: imgUrl || ''
+      });
+      if(error) throw error;
+      if(data) syncLocalAccountBalance(account, data.new_balance);
+
+    } else if(entryType === 'transfer'){
+      const from = $('#f_from').value;
+      const to = $('#f_to').value;
+      const note0 = $('#f_details').value.trim();
+      const note = imgUrl ? (note0 ? note0 + ' ' + imgUrl : imgUrl) : note0;
+      if(!from || !to){ toast('Please choose both the from and to accounts.'); btn.disabled = false; return; }
+      if(!acctExists(from) || !acctExists(to)){ toast('Account not found.'); btn.disabled = false; return; }
+      if(from === to){ toast('The two accounts must be different.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_transfer', {
+        p_date: date,
+        p_from_account: from,
+        p_to_account: to,
+        p_amount: amount,
+        p_details: note
+      });
+      if(error) throw error;
+      if(data){
+        syncLocalAccountBalance(from, data.from_balance);
+        syncLocalAccountBalance(to, data.to_balance);
+      }
+
+    } else if(entryType === 'loan'){
+      const type = $('#f_type').value;
+      const person = $('#f_person').value.trim();
+      const account = $('#f_account').value;
+      const note = $('#f_details').value.trim();
+      const doc = imgUrl || ($('#f_doc').value.trim() || null);
+      if(!person){ toast('Please enter the person\'s name.'); btn.disabled = false; return; }
+      if(!account){ toast('Please choose a source (account).'); btn.disabled = false; return; }
+      if(!acctExists(account)){ toast('This account was not found.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_loan', {
+        p_date: date,
+        p_person: person,
+        p_type: type,
+        p_amount: amount,
+        p_account: account,
+        p_note: note,
+        p_doc_url: doc
+      });
+      if(error) throw error;
+      if(data) syncLocalAccountBalance(account, data.new_balance);
+
+    } else if(entryType === 'daan'){
+      const type = $('#f_type').value;
+      const section = $('#f_details').value.trim();
+      const note0 = $('#f_note').value.trim();
+      const note = imgUrl ? (note0 ? note0 + ' ' + imgUrl : imgUrl) : note0;
+      if(!acctExists('City Bank')){ toast('City Bank account not found, so the donation cannot be saved.'); btn.disabled = false; return; }
+      /* B2 (Claude, 11 Dec 2026): a Deposit debits the chosen source
+         account and credits City Bank. Donations and fees only touch
+         City Bank. */
+      const fromAcct = type === 'deposit' ? $('#f_account').value : null;
+      if(type === 'deposit' && (!fromAcct || !acctExists(fromAcct))){ toast('Please choose the account the deposit comes from.'); btn.disabled = false; return; }
+
+      const { data, error } = await sb.rpc('add_daan', {
+        p_date: date,
+        p_type: type,
+        p_amount: amount,
+        p_section: section,
+        p_note: note,
+        p_from_account: fromAcct
+      });
+      if(error) throw error;
+      if(data){
+        syncLocalAccountBalance('City Bank', data.new_balance);
+        /* GPT Round 4: the RPC also returns the source balance, so sync it
+           locally instead of relying only on the final loadAll(). */
+        if(data.from_account && data.from_balance != null) syncLocalAccountBalance(data.from_account, data.from_balance);
+      }
+    }
+
+    toast('Entry saved.');
+    entryImage = null;
+    closeModal();
+    /* B1/F03 (Claude, 11 Dec 2026): the entry is already saved at this
+       point. If the refresh fails, say so, but do NOT report the save
+       itself as failed. */
+    try{ await loadAll(); }catch(e){ toast('Entry saved, but the screen could not refresh: '+e.message); }
+  }catch(err){
+    toast('Failed: ' + err.message);
+  }
+  btn.disabled = false;
+}
+
+/* ================= settings modals ================= */
+function openBudgetSettings(){
+  const rows = S.categories.filter(c=>c.kind!=='income').map(c=>{
+    return '<div class="toggle-row"><span>'+esc(c.name)+'<br><span style="font-size:12px;color:var(--muted)">Budget: </span><input type="number" step="1" min="0" value="'+Number(c.monthly_budget||0)+'" data-budget="'+c.id+'" style="width:110px;display:inline-block;padding:6px 8px"></span><label class="switch" title="Turn on if this is a once-a-month expense"><input type="checkbox" data-fixed="'+c.id+'" '+(c.is_fixed?'checked':'')+'><span class="slider"></span></label></div>';
+  }).join('');
+  openModal('<h2>Budget Settings</h2><div class="note">If the switch is on, that category counts as a once-a-month expense: no pace warning, but it still counts in the budget. You can change the budget amount here.</div>'+rows+'<h3>Add a new category</h3><label>Name</label><input id="newCatName" placeholder="e.g. Gifts & Donations"><label>Monthly budget</label><input id="newCatBudget" type="number" min="0" value="0"><button class="btn-primary" onclick="saveBudgetSettings()">Save</button>');
+}
+// Salary & Daan (Masum, 10 Dec 2026): the monthly Daan is 5% of salary.
+// When the salary is changed here, the monthly Daan target updates automatically.
+function updateSalaryDaanPreview(){
+  const inp = $('#salaryInput');
+  const prev = $('#salaryDaanPreview');
+  if(!inp || !prev) return;
+  const sal = round2(Number(inp.value)||0);
+  prev.textContent = sal>0 ? 'Monthly Daan (5% of salary): '+fmt(round2(sal*0.05))+' Taka.' : 'Enter your monthly salary to see the Daan amount.';
+}
+async function saveSalary(){
+  const btn = $('#saveSalaryBtn');
+  if(btn) btn.disabled = true;
+  const inp = $('#salaryInput');
+  const sal = round2(Number(inp && inp.value)||0);
+  if(!(sal>0)){ toast('Please enter a valid salary amount.'); if(btn) btn.disabled = false; return; }
+  const { error } = await sb.from('settings').upsert({key:'salary', value:String(sal)}, {onConflict:'key'});
+  if(btn) btn.disabled = false;
+  if(error){ toast('Failed to save salary: '+error.message); return; }
+  S.settings['salary'] = String(sal);
+  toast('Salary saved. Monthly Daan is now '+fmt(round2(sal*0.05))+' Taka.');
+  closeModal();
+  await loadAll();
+}
+async function saveBudgetSettings(){
+  // Gemini audit 2.3: snapshot the budget in effect NOW for every past month
+  // (before the current month), so a budget change cannot retroactively
+  // rewrite a past month's carry-over. The current month keeps using the live
+  // budgetTotal. Only months without a snapshot are written.
+  try{
+    let hist = {};
+    try{ hist = JSON.parse(settingsGet('budget_history','{}')||'{}'); }catch(e){ hist = {}; }
+    const curKey = monthKey(todayDhaka());
+    const curTotal = round2(S.categories.filter(c=>c.kind!=='income').reduce((a,c)=>a+Number(c.monthly_budget||0),0));
+    let changed = false;
+    S.months.filter(k=>k!==curKey).forEach(k=>{ if(!(k in hist)){ hist[k]=curTotal; changed=true; } });
+    if(changed) await sb.from('settings').upsert({key:'budget_history', value:JSON.stringify(hist)}, {onConflict:'key'});
+  }catch(e){ console.error('budget_history snapshot failed', e); }
+  const ups=[];
+  $$('#modalRoot [data-fixed]').forEach(t=>{ ups.push(sb.from('categories').update({is_fixed:t.checked}).eq('id', t.dataset.fixed)); });
+  $$('#modalRoot [data-budget]').forEach(inp=>{ const v=Math.max(0, Number(inp.value)||0); ups.push(sb.from('categories').update({monthly_budget:v}).eq('id', inp.dataset.budget)); });
+  const newName = ($('#newCatName')||{}).value ? $('#newCatName').value.trim() : '';
+  if(newName){
+    const nb = Math.max(0, Number(($('#newCatBudget')||{}).value)||0);
+    ups.push(sb.from('categories').insert({name:newName, monthly_budget:nb, is_fixed:false, kind:'expense', sort_order:99}));
+  }
+  const results = await Promise.all(ups);
+  const failed = results.find(r=>r && r.error);
+  if(failed){ toast('Failed to save: '+failed.error.message); return; }
+  closeModal(); toast('Budget settings saved.'); await loadAll();
+}
+/* ================= app settings (report / backup / about) ================= */
+function downloadFile(name, content, type){
+  const blob = new Blob([content], {type: type||'application/octet-stream'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
+function csvCell(v){
+  let s = String(v==null?'':v);
+  /* B13 (Claude, 11 Dec 2026): neutralise CSV formula injection. A cell
+     starting with =, +, - or @ can run as a formula when opened in Excel.
+     GPT Round 4: also guard tab and carriage-return, which can hide a
+     formula prefix after trimming. */
+  if(/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+}
+function downloadMonthReport(){
+  const C = compute();
+  const ml = monthLabel(S.selectedMonth);
+  const L = [];
+  L.push(['Masum Personal Finance - Monthly Report', ml]);
+  L.push([]);
+  L.push(['Summary']);
+  L.push(['Income', C.incomeM]);
+  L.push(['Expense', C.totalExpense]);
+  L.push(['Invested', C.investM]);
+  L.push(['Savings', C.savingsM]);
+  L.push(['Budget total', C.budgetTotal]);
+  L.push(['Budget spent', C.budgetSpent]);
+  L.push(['Budget remaining', C.budgetRemaining]);
+  L.push([]);
+  L.push(['Income']);
+  L.push(['Date','Category','Details','Amount','Account']);
+  monthRows(S.income).forEach(r=>L.push([r.date, r.category, r.details||'', r.amount, r.account||'']));
+  L.push([]);
+  L.push(['Expense']);
+  L.push(['Date','Category','Details','Amount','Payment Method','Account']);
+  monthRows(S.expenses).forEach(r=>L.push([r.date, r.category, r.details||'', r.amount, r.payment_method||'', r.account||'']));
+  L.push([]);
+  L.push(['Invest']);
+  L.push(['Date','Details','Amount']);
+  monthRows(S.investTx).forEach(r=>L.push([r.date, r.details||'', r.amount]));
+  L.push([]);
+  L.push(['Loans (this month)']);
+  L.push(['Date','Type','Person','Amount','Account','Note']);
+  monthRows(S.loans).forEach(r=>L.push([r.date, r.type, r.person, r.amount, r.account||'', r.note||'']));
+  L.push([]);
+  L.push(['Daan (this month)']);
+  L.push(['Date','Type','Amount','Section','Note']);
+  monthRows(S.daan).forEach(r=>L.push([r.date, r.type, r.amount, r.section||'', r.note||'']));
+  const csv = L.map(r=>r.map(csvCell).join(',')).join('\n');
+  downloadFile('finance-report-'+S.selectedMonth+'.csv', '\ufeff'+csv, 'text/csv;charset=utf-8');
+  toast('Downloading report.');
+}
+function exportAllData(){
+  /* B1/F03 (Claude + GPT, 11 Dec 2026): never export from a failed or
+     partial load. A backup made from empty tables could wipe real data
+     on restore. */
+  if(!S.loaded){ toast('Data has not finished loading yet. Please wait and try again.'); return; }
+  const data = {
+    app: "Masum Personal Finance",
+    version: 1,
+    exported_at: new Date().toISOString(),
+    month: S.selectedMonth,
+    accounts: S.accounts, categories: S.categories, expenses: S.expenses,
+    income: S.income, invest_tx: S.investTx, transfers: S.transfers,
+    loans: S.loans, loan_people: S.loanPeople, daan_fund: S.daan,
+    investments: S.investments, dividends: S.dividends, notes: S.notes,
+    special_days: S.specialDays, market_analysis: S.market,
+    /* B4 (GPT, 11 Dec 2026): share_prices and market_history are part of
+       a full backup now. */
+    share_prices: S.sharePrices, market_history: S.marketHistory, settings: S.settings
+  };
+  downloadFile('finance-backup-'+dstr(todayDhaka())+'.json', JSON.stringify(data, null, 2), 'application/json');
+  toast('Downloading backup.');
+}
+// Validate a backup file completely before importBackupFile deletes anything.
+// Returns an error string, or null when the backup looks safe to restore.
+function validateBackup(data, tables){
+  if(data.version !== undefined && data.version !== 1) return 'unsupported backup version '+data.version;
+  const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
+  const isNum = n => typeof n==='number' && isFinite(n);
+  for(const t of tables){
+    if(!Array.isArray(data[t])) continue;
+    for(let i=0;i<data[t].length;i++){
+      const r = data[t][i];
+      if(!r || typeof r!=='object' || Array.isArray(r)) return t+' row '+(i+1)+' is not an object';
+      if(typeof r.id!=='string' || !r.id) return t+' row '+(i+1)+' has no id';
+      if(t==='accounts' && (typeof r.name!=='string' || !r.name || !isNum(Number(r.balance)))) return t+' row '+(i+1)+' needs a name and a numeric balance';
+      if((t==='expenses'||t==='income') && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || typeof r.account!=='string' || !r.account)) return t+' row '+(i+1)+' needs a valid date, a positive amount and an account';
+      if(t==='expenses' && (typeof r.category!=='string' || !r.category)) return t+' row '+(i+1)+' needs a category';
+      if(t==='transfers' && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || !r.from_account || !r.to_account || r.from_account===r.to_account)) return t+' row '+(i+1)+' needs a valid date, a positive amount and two different accounts';
+      if(t==='loans' && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || typeof r.person!=='string' || !r.person || typeof r.type!=='string' || !['Lent','Received Back','Borrowed','Repayment'].includes(r.type))) return t+' row '+(i+1)+' needs a valid date, a positive amount, a person and a valid loan type';
+      if(t==='daan_fund' && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || !['deposit','donation','fee'].includes(r.type))) return t+' row '+(i+1)+' needs a valid date, a positive amount and a valid daan type';
+      /* F07 (GPT, 11 Dec 2026): the schema allows a NULL symbol, avg_cost
+         and current_price for an investment, but the old validator rejected
+         any row without them. Align the validator with the schema. */
+      if(t==='investments' && (typeof r.name!=='string' || !r.name || r.shares==null || !isNum(Number(r.shares)) || (r.avg_cost!=null && !isNum(Number(r.avg_cost))) || (r.current_price!=null && !isNum(Number(r.current_price))) || (r.symbol!=null && typeof r.symbol!=='string'))) return t+' row '+(i+1)+' has invalid investment data';
+      if(t==='invest_tx' && (!isDate(r.date) || !isNum(Number(r.amount)) || Number(r.amount)<=0 || typeof r.category!=='string' || !r.category)) return t+' row '+(i+1)+' needs a valid date, positive amount and category';
+      if(t==='loan_people' && (typeof r.name!=='string' || !r.name)) return t+' row '+(i+1)+' needs a name';
+      if(t==='categories' && (typeof r.name!=='string' || !r.name)) return t+' row '+(i+1)+' needs a name';
+      if(t==='notes' && (typeof r.title!=='string' || !r.title)) return t+' row '+(i+1)+' needs a title';
+      if(t==='special_days' && (!isDate(r.date) || typeof r.title!=='string' || !r.title)) return t+' row '+(i+1)+' needs a valid date and a title';
+      if(t==='dividends' && (typeof r.company!=='string' || !r.company || !isNum(Number(r.amount)) || Number(r.amount)<=0 || !['upcoming','received'].includes(r.status))) return t+' row '+(i+1)+' needs a company, a positive amount and a valid status';
+      if(t==='market_analysis' && (typeof r.symbol!=='string' || !r.symbol)) return t+' row '+(i+1)+' needs a symbol';
+      /* B4 (GPT, 11 Dec 2026): validate the two tables added to the backup. */
+      if(t==='share_prices' && (!isDate(r.date) || typeof r.symbol!=='string' || !r.symbol || !isNum(Number(r.price)))) return t+' row '+(i+1)+' needs a valid date, a symbol and a price';
+      if(t==='market_history' && (!isDate(r.date) || typeof r.symbol!=='string' || !r.symbol)) return t+' row '+(i+1)+' needs a valid date and a symbol';
+    }
+  }
+  return null;
+}
+async function importBackupFile(input){
+  const f = input.files && input.files[0];
+  if(!f) return;
+  let data;
+  try{ data = JSON.parse(await f.text()); }
+  catch(e){ toast('Could not read the file. Please choose a JSON backup file.'); input.value=''; return; }
+  /* B4 / F04 (Claude + GPT, 11 Dec 2026): the backup now includes
+     share_prices and market_history too (they were missing before, so a
+     "full" backup was not actually full). */
+  const tables = ['accounts','categories','expenses','income','invest_tx','transfers','loans','loan_people','daan_fund','investments','dividends','notes','special_days','market_analysis','share_prices','market_history'];
+  const ok = data && typeof data==='object' && tables.some(t=>Array.isArray(data[t]));
+  if(!ok){ toast('This does not look like a valid backup file.'); input.value=''; return; }
+  // Gemini audit 1.3: validate the WHOLE backup before deleting anything. The
+  // old code deleted table-by-table and inserted after, so a bad row halfway
+  // through left earlier tables wiped and later tables untouched. Refuse a
+  // malformed backup up front instead of destroying live data mid-restore.
+  const bad = validateBackup(data, tables);
+  if(bad){ toast('Backup is not safe to restore: '+bad); input.value=''; return; }
+  /* B4 (Claude, 11 Dec 2026): empty-core-table guard. A backup whose
+     accounts or categories list is empty would wipe the live data to
+     nothing. Refuse it. */
+  if(Array.isArray(data.accounts) && data.accounts.length===0){ toast('Backup is not safe to restore: it has no accounts.'); input.value=''; return; }
+  if(Array.isArray(data.categories) && data.categories.length===0){ toast('Backup is not safe to restore: it has no categories.'); input.value=''; return; }
+  const counts = tables.filter(t=>Array.isArray(data[t])).map(t=>t+': '+data[t].length).join(', ');
+  if(!confirm('Restore data from backup? All current data will be deleted and replaced with the backup data.\n\n'+counts)){ input.value=''; return; }
+  try{
+    /* B4 / F04 / Gemini Fix 4 (11 Dec 2026): ONE atomic server call. The
+       restore_backup RPC deletes and re-inserts every table inside a
+       single database transaction, and fully replaces settings. If any
+       step fails, nothing is changed. The old code deleted table by
+       table from the browser and could leave the database half-wiped. */
+    const { data: res, error } = await sb.rpc('restore_backup', { p_backup: data });
+    if(error) throw error;
+    toast('Backup restored.');
+    closeModal();
+    await loadAll();
+  }catch(err){
+    toast('Import failed: '+err.message);
+  }
+  input.value='';
+}
+function openSettings(){
+  openModal('<h2>Settings</h2>'
+    +'<h3>Report</h3>'
+    +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="downloadMonthReport()">Download monthly report (CSV) - '+esc(monthLabel(S.selectedMonth))+'</button>'
+    +'<h3>Budget</h3>'
+    +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="openBudgetSettings()">Budget Settings</button>'
+    +'<h3>Salary & Daan</h3>'
+    +'<label>Monthly salary (Taka)</label><input id="salaryInput" type="number" min="0" step="1" value="'+esc(String(Number(settingsGet('salary','28000'))||28000))+'" oninput="updateSalaryDaanPreview()">'
+    +'<div class="note" id="salaryDaanPreview"></div>'
+    +'<button class="btn-primary" id="saveSalaryBtn" style="width:100%;margin-bottom:8px" onclick="saveSalary()">Save salary</button>'
+    +'<div class="note">The monthly Daan is 5% of your salary. When you change the salary here, the monthly Daan target updates automatically.</div>'
+    +'<h3>Data Backup</h3>'
+    +'<button class="btn-primary" style="width:100%;margin-bottom:8px" onclick="exportAllData()">Export all data (JSON)</button>'
+    +'<label>Restore from a backup file</label><input type="file" id="importFile" accept=".json,application/json" onchange="importBackupFile(this)">'
+    +'<div class="note">Importing will delete all current data and replace it with the backup data. Export a backup first.</div>'
+    +'<h3>Account</h3>'
+    +'<button class="btn-ghost" style="width:100%;margin-bottom:8px" onclick="closeModal();openProfile()">Change Password (Profile)</button>'
+    +'<button class="btn-ghost" style="width:100%;margin-bottom:8px" onclick="doLogout()">Log Out</button>'
+    +'<h3>About the App</h3>'
+    +'<div class="note">Masum\'s Personal Finance • Version 1.0<br>Logged in as: '+esc(ADMIN_EMAIL)+'<br>Data is stored in Supabase and loads live.</div>');
+  updateSalaryDaanPreview();
+}
+function openNotes(){
+  editingNoteId = null;
+  const q = ($('#noteSearch')?$('#noteSearch').value:'').toLowerCase();
+  const list = S.notes.filter(n=>!q || (n.title+' '+n.body).toLowerCase().includes(q));
+  openModal('<h2>Important Notes</h2><input id="noteSearch" placeholder="Search..." value="'+esc($('#noteSearch')?$('#noteSearch').value:'')+'" oninput="openNotes()">'
+    + (list.length ? list.map(n=>'<div class="card" style="margin:10px 0"><h3>'+esc(n.title)+'</h3><div class="note">'+esc(n.body).replace(/;/g,'<br>')+'</div><button class="btn-ghost" style="margin-top:8px" onclick="editNote(\''+n.id+'\')">Edit</button></div>').join('') : '<div class="empty">No notes.</div>')
+    + '<h3>New note / update</h3><label>Title</label><input id="noteTitle"><label>Details (use ; for separate lines)</label><textarea id="noteBody" rows="3"></textarea><button class="btn-primary" onclick="saveNote()">Save</button>');
+  // Re-rendering the modal on every keystroke destroys the search input, so
+  // restore focus (cursor at the end) or the user can only type one letter.
+  const ns = $('#noteSearch');
+  if(ns && q){ ns.focus(); try{ ns.setSelectionRange(ns.value.length, ns.value.length); }catch(e){} }
+}
+let editingNoteId = null;
+async function editNote(id){
+  const n = S.notes.find(x=>x.id===id); if(!n) return;
+  editingNoteId = id;
+  $('#noteTitle').value=n.title; $('#noteBody').value=n.body;
+  $('#noteTitle').scrollIntoView();
+}
+async function saveNote(){
+  const title=$('#noteTitle').value.trim(), body=$('#noteBody').value.trim();
+  if(!title){ toast('Enter a title.'); return; }
+  let err = null;
+  if(editingNoteId){
+    const r = await sb.from('notes').update({title, body, updated_at:new Date().toISOString()}).eq('id', editingNoteId);
+    err = r.error;
+    editingNoteId = null;
+  } else {
+    const ex = S.notes.find(n=>n.title===title);
+    if(ex){ const r = await sb.from('notes').update({body, updated_at:new Date().toISOString()}).eq('id', ex.id); err = r.error; }
+    else { const r = await sb.from('notes').insert({title, body}); err = r.error; }
+  }
+  if(err){ toast('Failed to save note: '+err.message); return; }
+  toast('Note saved.'); await loadAll(); openNotes();
+}
+function openProfile(){
+  openModal('<h2>Profile</h2>'
+    +'<label>Name</label><input id="pf_name" value="'+esc(settingsGet('profile_name',''))+'">'
+    +'<label>Date of Birth</label><input id="pf_dob" type="date" value="'+esc(settingsGet('profile_dob',''))+'">'
+    +'<label>Phone</label><input id="pf_phone" value="'+esc(settingsGet('profile_phone',''))+'">'
+    +'<label>Email</label><input id="pf_email" value="'+esc(settingsGet('profile_email',''))+'">'
+    +'<button class="btn-primary" onclick="saveProfile()">Save</button>'
+    +'<h3 style="margin-top:22px">Change Password</h3>'
+    +'<label>New password (at least 6 characters)</label><input id="pf_newpw" type="password" autocomplete="new-password" placeholder="Enter new password">'
+    +'<div id="pwMsg" style="font-size:13px;color:var(--red);min-height:18px;margin-top:6px"></div>'
+    +'<button class="btn-ghost" style="width:100%;margin-top:8px" onclick="changePassword()">Change Password</button>');
+}
+async function saveProfile(){
+  const vals = { profile_name:$('#pf_name').value.trim(), profile_dob:$('#pf_dob').value, profile_phone:$('#pf_phone').value.trim(), profile_email:$('#pf_email').value.trim() };
+  for(const [k,v] of Object.entries(vals)){
+    const { error } = await sb.from('settings').upsert({key:k, value:v}, {onConflict:'key'});
+    if(error){ toast('Failed to save profile: '+error.message); return; }
+  }
+  toast('Profile saved.'); closeModal(); await loadAll();
+}
+async function changePassword(){
+  const pw = $('#pf_newpw').value.trim();
+  const msg = $('#pwMsg');
+  if(!pw || pw.length < 6){ msg.style.color='var(--red)'; msg.textContent='Password must be at least 6 characters.'; return; }
+  msg.style.color='var(--muted)'; msg.textContent='Changing...';
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if(error){ msg.style.color='var(--red)'; msg.textContent='Failed: '+error.message; return; }
+  msg.style.color='var(--green)'; msg.textContent='Password changed.';
+  $('#pf_newpw').value='';
+  toast('Password changed.');
+}
+
+/* ================= tabs / wiring ================= */
+function switchTab(name){
+  $$('.tabs button, .bottomnav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
+  ['overview','invest','market'].forEach(t=>$('#tab-'+t).classList.toggle('hidden', t!==name));
+  window.scrollTo({top:0});
+}
+function init(){
+  if(!initSb()) return;
+  $('#loginBtn').onclick = doLogin;
+  $('#loginPass').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
+  $('#refreshBtn').onclick = ()=>doRefresh();
+  $('#monthSel').onchange = e=>{ S.selectedMonth=e.target.value; renderAll(); };
+  $('#menuBtn').onclick = e=>{ e.stopPropagation(); $('#menu').classList.toggle('hidden'); };
+  document.addEventListener('click', ()=>$('#menu').classList.add('hidden'));
+  // Block pull-to-refresh (swipe down from the very top) without blocking normal scrolling.
+  // CSS overscroll-behavior blocked all touch scrolling on mobile, so this JS approach
+  // only stops the refresh gesture: at the top of the page AND pulling down.
+  let ptrLastY = 0;
+  document.addEventListener('touchstart', e=>{ ptrLastY = e.touches[0].clientY; }, {passive:true});
+  document.addEventListener('touchmove', e=>{
+    const y = e.touches[0].clientY;
+    // Gemini audit 3.3: do not block scrolling inside a modal. When a modal is
+    // open the background page is at scrollY 0, so a downward drag inside the
+    // modal would wrongly lock the modal's own scroll.
+    if(e.target && e.target.closest && e.target.closest('.modal-bg')){ ptrLastY = y; return; }
+    if(window.scrollY <= 0 && y > ptrLastY){ e.preventDefault(); }
+    ptrLastY = y;
+  }, {passive:false});
+  $('#mNotes').onclick = ()=>{ openNotes(); };
+  $('#mProfile').onclick = ()=>{ openProfile(); };
+  $('#mSettings').onclick = ()=>{ openSettings(); };
+  $('#mLogout').onclick = ()=>{ doLogout(); };
+  $$('.tabs button, .bottomnav button').forEach(b=>{ b.onclick=()=>switchTab(b.dataset.tab); });
+  $('#fabAdd').onclick = ()=>openEntryMenu();
+  // TEMP REVIEW MODE (password off, 10 Dec 2026, for Gemini deep review).
+  // Enters the app without requiring a login session. Data reads work because
+  // a temporary anon SELECT RLS policy was added in Supabase.
+  // REVERT: restore the session check (enterApp only when data.session exists)
+  // and drop the "Temp review anon read" RLS policies. See AGENTS.md.
+  sb.auth.getSession().then(({data})=>{
+    if(data.session){ S.user=data.session.user; }
+    enterApp();
+  });
+  sb.auth.onAuthStateChange((_ev, session)=>{ if(session && !S.user){ S.user=session.user; enterApp(); } });
+}
+init();
+</script>
+<script>
+// PWA: register the service worker so the app is installable and opens fast.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () {
+    navigator.serviceWorker.register("./sw.js").catch(function () {});
+  });
+}
+</script>
+</body>
+</html>
+
+=== supabase/transactional_rpcs.sql ===
+-- Transactional Entry RPCs for Masum's Personal Finance
+-- Each function runs inside a single Postgres transaction: if validation or
+-- balance adjustment fails anywhere, the entire insert is rolled back.
+-- Returns JSONB { "id": <uuid>, "new_balance": <numeric>, ... }
+-- so both the Edge Function and the frontend can read the inserted row ID and
+-- updated account balance(s) in one round-trip.
+
+-- ================= 0. adjust_account_balance =================
+-- Claude Round 4 (11 Dec 2026): this helper was created outside this file,
+-- so it never got SET search_path or the revoke/grant treatment. Anon could
+-- call it directly (its own email/role check was the only gate). Now it is
+-- defined here with the same guard and permissions as the other RPCs.
+create or replace function public.adjust_account_balance(
+  p_account_name text,
+  p_delta numeric
+)
+returns numeric
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_bal numeric;
+begin
+  -- Same auth guard as the add_* RPCs: service_role (Edge Function) or admin only.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  update public.accounts
+  set balance = round((balance + p_delta)::numeric, 2),
+    updated_at = now()
+  where name = p_account_name
+  returning balance into new_bal;
+  if not found then raise exception 'Account not found: %', p_account_name; end if;
+  return new_bal;
+end;
+$$;
+
+-- ================= 1. add_expense =================
+create or replace function public.add_expense(
+  p_date date,
+  p_category text,
+  p_details text,
+  p_amount numeric,
+  p_payment_method text,
+  p_account text,
+  p_is_one_time boolean default false,
+  p_doc_url text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_amt numeric(12,2) := round(coalesce(p_amount, 0)::numeric, 2);
+  v_id uuid;
+  v_new_bal numeric(12,2);
+begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  if p_date is null then
+    raise exception 'Date is required';
+  end if;
+  if v_amt <= 0 then
+    raise exception 'Amount must be greater than 0';
+  end if;
+  if not exists (
+    select 1 from public.categories
+    where name = p_category and kind <> 'income'
+  ) then
+    raise exception 'Expense category not found: %', coalesce(p_category, '');
+  end if;
+  if not exists (
+    select 1 from public.accounts where name = p_account
+  ) then
+    raise exception 'Account not found: %', coalesce(p_account, '');
+  end if;
+
+  insert into public.expenses (
+    date, category, details, amount, payment_method, account, is_one_time, doc_url
+  )
+  values (
+    p_date,
+    p_category,
+    coalesce(p_details, ''),
+    v_amt,
+    coalesce(nullif(trim(p_payment_method), ''), 'cash'),
+    p_account,
+    coalesce(p_is_one_time, false),
+    nullif(trim(coalesce(p_doc_url, '')), '')
+  )
+  returning id into v_id;
+
+  v_new_bal := public.adjust_account_balance(p_account, -v_amt);
+
+  return jsonb_build_object(
+    'id', v_id,
+    'account', p_account,
+    'new_balance', v_new_bal
+  );
+end;
+$$;
+
+-- ================= 2. add_income =================
+-- Note: public.income has no payment_method column in schema.sql; p_payment_method
+-- is accepted per specification and validated, while existing columns are populated.
+create or replace function public.add_income(
+  p_date date,
+  p_category text,
+  p_details text,
+  p_amount numeric,
+  p_payment_method text,
+  p_account text,
+  p_note text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_amt numeric(12,2) := round(coalesce(p_amount, 0)::numeric, 2);
+  v_cat text := trim(coalesce(p_category, ''));
+  v_id uuid;
+  v_new_bal numeric(12,2);
+begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  if p_date is null then
+    raise exception 'Date is required';
+  end if;
+  if v_amt <= 0 then
+    raise exception 'Amount must be greater than 0';
+  end if;
+  if v_cat = '' then
+    raise exception 'Income category is required';
+  end if;
+  if not exists (
+    select 1 from public.accounts where name = p_account
+  ) then
+    raise exception 'Account not found: %', coalesce(p_account, '');
+  end if;
+
+  insert into public.income (
+    date, category, details, amount, account, note
+  )
+  values (
+    p_date,
+    v_cat,
+    coalesce(p_details, ''),
+    v_amt,
+    p_account,
+    coalesce(p_note, '')
+  )
+  returning id into v_id;
+
+  v_new_bal := public.adjust_account_balance(p_account, v_amt);
+
+  return jsonb_build_object(
+    'id', v_id,
+    'account', p_account,
+    'new_balance', v_new_bal
+  );
+end;
+$$;
+
+-- ================= 3. add_transfer =================
+create or replace function public.add_transfer(
+  p_date date,
+  p_from_account text,
+  p_to_account text,
+  p_amount numeric,
+  p_details text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_amt numeric(12,2) := round(coalesce(p_amount, 0)::numeric, 2);
+  v_id uuid;
+  v_from_bal numeric(12,2);
+  v_to_bal numeric(12,2);
+begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  if p_date is null then
+    raise exception 'Date is required';
+  end if;
+  if v_amt <= 0 then
+    raise exception 'Amount must be greater than 0';
+  end if;
+  if coalesce(p_from_account, '') = '' or coalesce(p_to_account, '') = '' then
+    raise exception 'Both from_account and to_account are required';
+  end if;
+  if p_from_account = p_to_account then
+    raise exception 'The two accounts must be different';
+  end if;
+  if not exists (select 1 from public.accounts where name = p_from_account) then
+    raise exception 'Source account not found: %', p_from_account;
+  end if;
+  if not exists (select 1 from public.accounts where name = p_to_account) then
+    raise exception 'Destination account not found: %', p_to_account;
+  end if;
+
+  insert into public.transfers (
+    date, from_account, to_account, amount, note
+  )
+  values (
+    p_date,
+    p_from_account,
+    p_to_account,
+    v_amt,
+    coalesce(p_details, '')
+  )
+  returning id into v_id;
+
+  v_from_bal := public.adjust_account_balance(p_from_account, -v_amt);
+  v_to_bal := public.adjust_account_balance(p_to_account, v_amt);
+
+  return jsonb_build_object(
+    'id', v_id,
+    'from_account', p_from_account,
+    'from_balance', v_from_bal,
+    'to_account', p_to_account,
+    'to_balance', v_to_bal
+  );
+end;
+$$;
+
+-- ================= 4. add_loan =================
+create or replace function public.add_loan(
+  p_date date,
+  p_person text,
+  p_type text,
+  p_amount numeric,
+  p_account text,
+  p_note text default null,
+  p_doc_url text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_amt numeric(12,2) := round(coalesce(p_amount, 0)::numeric, 2);
+  v_person_input text := trim(coalesce(p_person, ''));
+  v_canonical_person text;
+  v_type text := trim(coalesce(p_type, ''));
+  v_delta numeric(12,2);
+  v_id uuid;
+  v_new_bal numeric(12,2);
+begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  if p_date is null then
+    raise exception 'Date is required';
+  end if;
+  if v_amt <= 0 then
+    raise exception 'Amount must be greater than 0';
+  end if;
+  if v_person_input = '' then
+    raise exception 'Person name is required';
+  end if;
+  if v_type not in ('Lent', 'Received Back', 'Borrowed', 'Repayment') then
+    raise exception 'Loan type must be Lent / Received Back / Borrowed / Repayment';
+  end if;
+  if not exists (select 1 from public.accounts where name = p_account) then
+    raise exception 'Account not found: %', coalesce(p_account, '');
+  end if;
+
+  -- Case-insensitive lookup in loan_people; create once if missing
+  select name into v_canonical_person
+  from public.loan_people
+  where lower(name) = lower(v_person_input)
+  limit 1;
+
+  if v_canonical_person is null then
+    v_canonical_person := v_person_input;
+    insert into public.loan_people (name, opening_owed_to_you, opening_you_owe)
+    values (v_canonical_person, 0, 0)
+    on conflict (name) do nothing;
+  end if;
+
+  /* B5 (Claude, 11 Dec 2026): reject an over-repayment. Before, a
+     "Received Back" or "Repayment" larger than the outstanding balance
+     was accepted and the excess silently vanished from the display
+     (balances below 1 Taka are hidden). */
+  if v_type in ('Received Back', 'Repayment') then
+    declare
+      v_out numeric(12,2);
+    begin
+      /* GPT Round 4: lock the person's loan_people rows first so concurrent
+         repayments cannot race past this check, and use subqueries so
+         duplicate-case rows (e.g. "Arif Bhai" and "arif bhai") are summed
+         instead of a GROUP BY silently returning only the first row. */
+      perform 1 from public.loan_people where lower(name) = lower(v_canonical_person) for update;
+      if v_type = 'Received Back' then
+        select coalesce((select sum(coalesce(opening_owed_to_you, 0)) from public.loan_people where lower(name) = lower(v_canonical_person)), 0)
+             + coalesce((select sum(case when type = 'Lent' then amount when type = 'Received Back' then -amount else 0 end) from public.loans where lower(person) = lower(v_canonical_person)), 0)
+          into v_out;
+        if v_amt > coalesce(v_out, 0) then
+          raise exception 'Received Back % exceeds the outstanding amount owed by % (%)', v_amt, v_canonical_person, coalesce(v_out, 0);
+        end if;
+      else
+        select coalesce((select sum(coalesce(opening_you_owe, 0)) from public.loan_people where lower(name) = lower(v_canonical_person)), 0)
+             + coalesce((select sum(case when type = 'Borrowed' then amount when type = 'Repayment' then -amount else 0 end) from public.loans where lower(person) = lower(v_canonical_person)), 0)
+          into v_out;
+        if v_amt > coalesce(v_out, 0) then
+          raise exception 'Repayment % exceeds the outstanding amount you owe % (%)', v_amt, v_canonical_person, coalesce(v_out, 0);
+        end if;
+      end if;
+    end;
+  end if;
+
+  insert into public.loans (
+    date, type, person, amount, account, note, doc_url
+  )
+  values (
+    p_date,
+    v_type,
+    v_canonical_person,
+    v_amt,
+    p_account,
+    coalesce(p_note, ''),
+    nullif(trim(coalesce(p_doc_url, '')), '')
+  )
+  returning id into v_id;
+
+  if lower(v_type) in ('lent', 'repayment') then
+    v_delta := -v_amt;
+  else
+    v_delta := v_amt;
+  end if;
+
+  v_new_bal := public.adjust_account_balance(p_account, v_delta);
+
+  return jsonb_build_object(
+    'id', v_id,
+    'person', v_canonical_person,
+    'account', p_account,
+    'new_balance', v_new_bal
+  );
+end;
+$$;
+
+-- ================= 5. add_daan =================
+create or replace function public.add_daan(
+  p_date date,
+  p_type text,
+  p_amount numeric,
+  p_section text default null,
+  p_note text default null,
+  p_from_account text default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_amt numeric(12,2) := round(coalesce(p_amount, 0)::numeric, 2);
+  v_type text := lower(trim(coalesce(p_type, '')));
+  v_delta numeric(12,2);
+  v_id uuid;
+  v_new_bal numeric(12,2);
+begin
+  -- Round 2 Issue 2: SECURITY DEFINER bypasses RLS, so verify the caller is
+  -- the service_role (Edge Function) or the admin user before writing.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  if p_date is null then
+    raise exception 'Date is required';
+  end if;
+  if v_amt <= 0 then
+    raise exception 'Amount must be greater than 0';
+  end if;
+  if v_type not in ('deposit', 'donation', 'fee') then
+    raise exception 'Daan type must be deposit / donation / fee';
+  end if;
+  if not exists (select 1 from public.accounts where name = 'City Bank') then
+    raise exception 'City Bank account not found';
+  end if;
+  /* B2 (Claude, 11 Dec 2026): a Deposit must come FROM somewhere. Before,
+     a deposit credited City Bank without debiting any source, so the same
+     money recorded as both a Transfer and a Daan deposit was counted
+     twice. A deposit now requires a source account; the source is debited
+     and City Bank is credited by the same amount. */
+  if v_type = 'deposit' then
+    if p_from_account is null or trim(p_from_account) = '' then
+      raise exception 'A deposit needs a source account (from_account)';
+    end if;
+    if trim(p_from_account) = 'City Bank' then
+      raise exception 'The source account cannot be City Bank itself';
+    end if;
+    if not exists (select 1 from public.accounts where name = trim(p_from_account)) then
+      raise exception 'Source account not found: %', trim(p_from_account);
+    end if;
+  end if;
+
+  insert into public.daan_fund (
+    date, type, amount, section, note
+  )
+  values (
+    p_date,
+    v_type,
+    v_amt,
+    coalesce(p_section, ''),
+    coalesce(p_note, '')
+  )
+  returning id into v_id;
+
+  /* GPT Round 4: lock the two accounts in alphabetical order, like
+     add_transfer does, so a concurrent transfer and a Daan deposit between
+     the same accounts cannot deadlock by locking in opposite orders.
+     Also return the source balance so the frontend can sync it locally
+     even if the final loadAll() fails. */
+  if v_type = 'deposit' then
+    declare
+      v_from text := trim(p_from_account);
+      v_from_bal numeric(12,2);
+    begin
+      if v_from < 'City Bank' then
+        v_from_bal := public.adjust_account_balance(v_from, -v_amt);
+        v_new_bal := public.adjust_account_balance('City Bank', v_amt);
+      else
+        v_new_bal := public.adjust_account_balance('City Bank', v_amt);
+        v_from_bal := public.adjust_account_balance(v_from, -v_amt);
+      end if;
+      return jsonb_build_object('id', v_id, 'account', 'City Bank', 'new_balance', v_new_bal, 'from_account', v_from, 'from_balance', v_from_bal);
+    end;
+  else
+    v_new_bal := public.adjust_account_balance('City Bank', -v_amt);
+  end if;
+
+  return jsonb_build_object(
+    'id', v_id,
+    'account', 'City Bank',
+    'new_balance', v_new_bal
+  );
+end;
+$$;
+
+-- ================= Permissions: authenticated only (NO anon) =================
+revoke all on function public.add_expense(date, text, text, numeric, text, text, boolean, text) from public, anon;
+revoke all on function public.add_income(date, text, text, numeric, text, text, text) from public, anon;
+revoke all on function public.add_transfer(date, text, text, numeric, text) from public, anon;
+revoke all on function public.add_loan(date, text, text, numeric, text, text, text) from public, anon;
+revoke all on function public.add_daan(date, text, numeric, text, text, text) from public, anon;
+revoke all on function public.adjust_account_balance(text, numeric) from public, anon;
+
+grant execute on function public.add_expense(date, text, text, numeric, text, text, boolean, text) to authenticated;
+grant execute on function public.add_income(date, text, text, numeric, text, text, text) to authenticated;
+grant execute on function public.add_transfer(date, text, text, numeric, text) to authenticated;
+grant execute on function public.add_loan(date, text, text, numeric, text, text, text) to authenticated;
+grant execute on function public.add_daan(date, text, numeric, text, text, text) to authenticated;
+grant execute on function public.adjust_account_balance(text, numeric) to authenticated;
+
+-- ================= B12 / F05 (Claude + GPT, 11 Dec 2026): API idempotency =================
+-- Stores each completed AI-API request so a retry with the same request_id
+-- returns the original result instead of creating a duplicate entry.
+create table if not exists public.api_requests (
+  request_id text primary key,
+  response jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table public.api_requests enable row level security;
+-- No policies for anon/authenticated: only service_role (Edge Function) can read/write.
+
+-- ================= B4 / F04 / Gemini Fix 4 (11 Dec 2026): atomic backup restore =================
+-- Replaces the whole database from a backup JSON in ONE transaction.
+-- If any table fails to restore, NOTHING is changed (full rollback).
+-- The old frontend code deleted and re-inserted table by table, so a
+-- failure halfway left the database half-wiped.
+create or replace function public.restore_backup(p_backup jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_counts jsonb := '{}'::jsonb;
+  v_n int;
+begin
+  -- Same auth guard as the add_* RPCs: service_role (Edge Function) or admin only.
+  if current_setting('role', true) <> 'service_role'
+     and coalesce(auth.jwt() ->> 'email', '') <> 'itsmbillah@gmail.com' then
+    raise exception 'Unauthorized';
+  end if;
+  if p_backup is null or jsonb_typeof(p_backup) <> 'object' then
+    raise exception 'Backup must be a JSON object';
+  end if;
+  -- A real backup always has accounts and categories. Refuse a backup that
+  -- would wipe those tables to empty (empty-core-table guard).
+  if not (p_backup ? 'accounts') or not (p_backup ? 'categories') then
+    raise exception 'Backup is missing accounts or categories';
+  end if;
+  if jsonb_array_length(coalesce(p_backup->'accounts', '[]'::jsonb)) = 0 then
+    raise exception 'Backup has no accounts; refusing to wipe live data';
+  end if;
+  if jsonb_array_length(coalesce(p_backup->'categories', '[]'::jsonb)) = 0 then
+    raise exception 'Backup has no categories; refusing to wipe live data';
+  end if;
+
+  -- All deletes + inserts below run in this function's single transaction.
+  -- Any error rolls everything back.
+  delete from public.expenses;
+  if jsonb_typeof(p_backup->'expenses') = 'array' then
+    insert into public.expenses select * from jsonb_populate_recordset(null::public.expenses, p_backup->'expenses');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('expenses', v_n);
+
+  delete from public.income;
+  if jsonb_typeof(p_backup->'income') = 'array' then
+    insert into public.income select * from jsonb_populate_recordset(null::public.income, p_backup->'income');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('income', v_n);
+
+  delete from public.invest_tx;
+  if jsonb_typeof(p_backup->'invest_tx') = 'array' then
+    insert into public.invest_tx select * from jsonb_populate_recordset(null::public.invest_tx, p_backup->'invest_tx');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('invest_tx', v_n);
+
+  delete from public.transfers;
+  if jsonb_typeof(p_backup->'transfers') = 'array' then
+    insert into public.transfers select * from jsonb_populate_recordset(null::public.transfers, p_backup->'transfers');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('transfers', v_n);
+
+  delete from public.loans;
+  if jsonb_typeof(p_backup->'loans') = 'array' then
+    insert into public.loans select * from jsonb_populate_recordset(null::public.loans, p_backup->'loans');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('loans', v_n);
+
+  delete from public.loan_people;
+  if jsonb_typeof(p_backup->'loan_people') = 'array' then
+    insert into public.loan_people select * from jsonb_populate_recordset(null::public.loan_people, p_backup->'loan_people');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('loan_people', v_n);
+
+  delete from public.daan_fund;
+  if jsonb_typeof(p_backup->'daan_fund') = 'array' then
+    insert into public.daan_fund select * from jsonb_populate_recordset(null::public.daan_fund, p_backup->'daan_fund');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('daan_fund', v_n);
+
+  delete from public.investments;
+  if jsonb_typeof(p_backup->'investments') = 'array' then
+    insert into public.investments select * from jsonb_populate_recordset(null::public.investments, p_backup->'investments');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('investments', v_n);
+
+  delete from public.dividends;
+  if jsonb_typeof(p_backup->'dividends') = 'array' then
+    insert into public.dividends select * from jsonb_populate_recordset(null::public.dividends, p_backup->'dividends');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('dividends', v_n);
+
+  delete from public.notes;
+  if jsonb_typeof(p_backup->'notes') = 'array' then
+    insert into public.notes select * from jsonb_populate_recordset(null::public.notes, p_backup->'notes');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('notes', v_n);
+
+  delete from public.special_days;
+  if jsonb_typeof(p_backup->'special_days') = 'array' then
+    insert into public.special_days select * from jsonb_populate_recordset(null::public.special_days, p_backup->'special_days');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('special_days', v_n);
+
+  delete from public.market_analysis;
+  if jsonb_typeof(p_backup->'market_analysis') = 'array' then
+    insert into public.market_analysis select * from jsonb_populate_recordset(null::public.market_analysis, p_backup->'market_analysis');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('market_analysis', v_n);
+
+  delete from public.share_prices;
+  if jsonb_typeof(p_backup->'share_prices') = 'array' then
+    insert into public.share_prices select * from jsonb_populate_recordset(null::public.share_prices, p_backup->'share_prices');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('share_prices', v_n);
+
+  delete from public.market_history;
+  if jsonb_typeof(p_backup->'market_history') = 'array' then
+    insert into public.market_history select * from jsonb_populate_recordset(null::public.market_history, p_backup->'market_history');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('market_history', v_n);
+
+  delete from public.accounts;
+  if jsonb_typeof(p_backup->'accounts') = 'array' then
+    insert into public.accounts select * from jsonb_populate_recordset(null::public.accounts, p_backup->'accounts');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('accounts', v_n);
+
+  delete from public.categories;
+  if jsonb_typeof(p_backup->'categories') = 'array' then
+    insert into public.categories select * from jsonb_populate_recordset(null::public.categories, p_backup->'categories');
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('categories', v_n);
+
+  -- Settings: FULL replace (Gemini Fix 4). The old code only upserted keys
+  -- present in the backup, leaving stale keys behind. Delete all first,
+  -- then insert the backup's settings.
+  delete from public.settings;
+  if p_backup ? 'settings' and jsonb_typeof(p_backup->'settings') = 'object' then
+    insert into public.settings (key, value)
+    select k, v from jsonb_each_text(p_backup->'settings') as t(k, v);
+  end if;
+  get diagnostics v_n = row_count; v_counts := v_counts || jsonb_build_object('settings', v_n);
+
+  return jsonb_build_object('ok', true, 'restored', v_counts);
+end;
+$$;
+
+revoke all on function public.restore_backup(jsonb) from public, anon;
+grant execute on function public.restore_backup(jsonb) to authenticated;
+
+-- ================= B9 (Claude, 11 Dec 2026): receipts bucket private =================
+-- Receipt photos were in a PUBLIC bucket: anyone with the link could open
+-- them. Make the bucket private and allow only the admin to read/upload.
+-- The frontend now stores only the storage path and opens photos through
+-- a short-lived signed URL (openReceipt in app/index.html).
+update storage.buckets set public = false where id = 'receipts';
+
+drop policy if exists "Admin receipts read" on storage.objects;
+create policy "Admin receipts read" on storage.objects
+  for select using (bucket_id = 'receipts' and (auth.jwt() ->> 'email') = 'itsmbillah@gmail.com');
+drop policy if exists "Admin receipts upload" on storage.objects;
+create policy "Admin receipts upload" on storage.objects
+  for insert with check (bucket_id = 'receipts' and (auth.jwt() ->> 'email') = 'itsmbillah@gmail.com');
+drop policy if exists "Admin receipts delete" on storage.objects;
+create policy "Admin receipts delete" on storage.objects
+  for delete using (bucket_id = 'receipts' and (auth.jwt() ->> 'email') = 'itsmbillah@gmail.com');
+
+=== supabase/functions/add-entry/index.ts ===
+// Personal Finance App - AI Entry API (Supabase Edge Function)
+// Function name: add-entry
+// URL: https://bahhyprccsdzmhwdsiod.supabase.co/functions/v1/add-entry
+//
+// Auth: header `x-api-key: <key>`. Validated against secret FINANCE_API_KEY.
+// Uses transactional Postgres RPCs (`add_expense`, `add_income`, `add_transfer`,
+// `add_loan`, `add_daan`) via service_role so every entry + balance update
+// executes atomically in a single database transaction.
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-api-key",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+const API_KEY = Deno.env.get("FINANCE_API_KEY") ?? "";
+
+const round2 = (n: unknown) => Math.round((Number(n) || 0) * 100) / 100;
+
+function json(body: Record<string, unknown>, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, "Content-Type": "application/json" },
+  });
+}
+
+async function callRpc(fnName: string, params: Record<string, unknown>) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fnName}`, {
+    method: "POST",
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: "Bearer " + SERVICE_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(params),
+  });
+  const text = await res.text();
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+  if (!res.ok) {
+    const pgMsg = parsed && typeof parsed.message === "string" ? parsed.message : text.slice(0, 200);
+    throw new Error(`${fnName} -> ${res.status} ${pgMsg}`);
+  }
+  return parsed;
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ ok: false, error: "POST only" }, 405);
+  if (!API_KEY) return json({ ok: false, error: "API key not configured on server" }, 500);
+
+  const key = req.headers.get("x-api-key") || "";
+  if (key !== API_KEY) return json({ ok: false, error: "Unauthorized: bad or missing x-api-key" }, 401);
+  if (!SUPABASE_URL || !SERVICE_KEY) return json({ ok: false, error: "Supabase not configured on server" }, 500);
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ ok: false, error: "Invalid JSON body" }, 400);
+  }
+
+  const type = String(body.type || "").toLowerCase();
+  const amount = round2(body.amount);
+  const date = String(body.date || "");
+
+  /* GPT F05 (11 Dec 2026): validate that the date is a real calendar date
+     (not just the right shape) and that the amount is a positive number
+     with at most 2 decimals inside the database numeric(12,2) range. */
+  const dateObj = new Date(`${date}T00:00:00.000Z`);
+  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(dateObj.getTime()) && dateObj.toISOString().slice(0, 10) === date;
+  if (!validDate) return json({ ok: false, error: "Invalid calendar date. Use YYYY-MM-DD." }, 400);
+  const amountText = String(body.amount ?? "").trim();
+  const validAmountFormat = /^\d{1,10}(\.\d{1,2})?$/.test(amountText);
+  const cents = validAmountFormat ? Math.round(Number(amountText) * 100) : NaN;
+  if (!Number.isSafeInteger(cents) || cents <= 0 || cents > 999999999999) {
+    return json({ ok: false, error: "Amount must be positive and within the supported limit." }, 400);
+  }
+
+  /* B12 / F05 (Claude + GPT, 11 Dec 2026): idempotency. If the AI client
+     sends a request_id and retries after a timeout, the same entry must
+     not be created twice. The api_requests table stores each completed
+     request; a repeat returns the original result. Clients that do not
+     send request_id are unaffected. */
+  const requestId = typeof body.request_id === "string" && body.request_id.trim() ? body.request_id.trim() : null;
+  async function lookupRequest(id: string) {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/api_requests?request_id=eq.${encodeURIComponent(id)}&select=response`, {
+      headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY },
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return Array.isArray(rows) && rows.length ? rows[0].response : null;
+  }
+  /* GPT Round 4 (Low): the old check-then-insert had a race — two parallel
+     retries with the same request_id could both pass the lookup before
+     either stored a response, and both would write money. Claim the id
+     FIRST with a pending row (unique primary key). Only the request that
+     creates the row proceeds; the other gets the stored response or a
+     409 to retry. */
+  async function claimRequest(id: string): Promise<boolean> {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/api_requests`, {
+      method: "POST",
+      headers: {
+        apikey: SERVICE_KEY,
+        Authorization: "Bearer " + SERVICE_KEY,
+        "Content-Type": "application/json",
+        Prefer: "return=representation,resolution=ignore-duplicates",
+      },
+      body: JSON.stringify({ request_id: id, response: { pending: true } }),
+    });
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    return Array.isArray(rows) && rows.length > 0;
+  }
+  async function updateRequest(id: string, response: Record<string, unknown>) {
+    await fetch(`${SUPABASE_URL}/rest/v1/api_requests?request_id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: {
+        apikey: SERVICE_KEY,
+        Authorization: "Bearer " + SERVICE_KEY,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ response }),
+    });
+  }
+  async function deleteRequest(id: string) {
+    await fetch(`${SUPABASE_URL}/rest/v1/api_requests?request_id=eq.${encodeURIComponent(id)}`, {
+      method: "DELETE",
+      headers: { apikey: SERVICE_KEY, Authorization: "Bearer " + SERVICE_KEY },
+    });
+  }
+  if (requestId) {
+    const claimed = await claimRequest(requestId);
+    if (!claimed) {
+      const prev = await lookupRequest(requestId);
+      if (prev && !(prev as Record<string, unknown>).pending) {
+        return json({ ...(prev as Record<string, unknown>), duplicate: true });
+      }
+      return json({ ok: false, error: "This request is already being processed. Please retry in a moment." }, 409);
+    }
+  }
+
+  try {
+    let result: Record<string, unknown> | null = null;
+
+    if (type === "expense") {
+      if (!body.category) return json({ ok: false, error: "category is required" }, 400);
+      if (!body.account) return json({ ok: false, error: "account is required" }, 400);
+      /* B12 (Claude, 11 Dec 2026): a string "false" must NOT become true.
+         The old !!body.is_one_time turned the string "false" into true,
+         marking a normal expense as one-time. */
+      result = await callRpc("add_expense", {
+        p_date: date,
+        p_category: String(body.category),
+        p_details: String(body.details || ""),
+        p_amount: amount,
+        p_payment_method: String(body.payment_method || "cash"),
+        p_account: String(body.account),
+        p_is_one_time: body.is_one_time === true || body.is_one_time === "true",
+        p_doc_url: body.doc_url ? String(body.doc_url) : null,
+      });
+    } else if (type === "income") {
+      if (!body.category) return json({ ok: false, error: "category is required" }, 400);
+      if (!body.account) return json({ ok: false, error: "account is required" }, 400);
+      result = await callRpc("add_income", {
+        p_date: date,
+        p_category: String(body.category),
+        p_details: String(body.details || ""),
+        p_amount: amount,
+        p_payment_method: String(body.payment_method || ""),
+        p_account: String(body.account),
+        p_note: body.note ? String(body.note) : "",
+      });
+    } else if (type === "transfer") {
+      if (!body.from_account || !body.to_account) {
+        return json({ ok: false, error: "from_account and to_account are required" }, 400);
+      }
+      if (body.from_account === body.to_account) {
+        return json({ ok: false, error: "from and to accounts must differ" }, 400);
+      }
+      result = await callRpc("add_transfer", {
+        p_date: date,
+        p_from_account: String(body.from_account),
+        p_to_account: String(body.to_account),
+        p_amount: amount,
+        p_details: String(body.note ?? body.details ?? ""),
+      });
+    } else if (type === "loan") {
+      const lt = String(body.loan_type || body.subtype || "");
+      if (!["Lent", "Received Back", "Borrowed", "Repayment"].includes(lt)) {
+        return json({ ok: false, error: "loan_type must be Lent / Received Back / Borrowed / Repayment" }, 400);
+      }
+      if (!body.person) return json({ ok: false, error: "person is required" }, 400);
+      if (!body.account) return json({ ok: false, error: "account is required" }, 400);
+      result = await callRpc("add_loan", {
+        p_date: date,
+        p_person: String(body.person),
+        p_type: lt,
+        p_amount: amount,
+        p_account: String(body.account),
+        p_note: String(body.note || ""),
+        p_doc_url: body.doc_url ? String(body.doc_url) : null,
+      });
+    } else if (type === "daan") {
+      const dtype = String(body.daan_type || body.subtype || "deposit");
+      if (!["deposit", "donation", "fee"].includes(dtype)) {
+        return json({ ok: false, error: "daan type must be deposit / donation / fee" }, 400);
+      }
+      /* B2 (Claude, 11 Dec 2026): a deposit needs a source account. The
+         RPC debits the source and credits City Bank. */
+      if (dtype === "deposit" && !body.from_account) {
+        return json({ ok: false, error: "from_account is required for a daan deposit" }, 400);
+      }
+      result = await callRpc("add_daan", {
+        p_date: date,
+        p_type: dtype,
+        p_amount: amount,
+        p_section: String(body.section || ""),
+        p_note: String(body.note || ""),
+        p_from_account: dtype === "deposit" ? String(body.from_account) : null,
+      });
+    } else {
+      return json({ ok: false, error: "type must be expense / income / transfer / loan / daan" }, 400);
+    }
+
+    const id = result && typeof result.id === "string" ? result.id : null;
+    const out = { ok: true, id };
+    if (requestId) await updateRequest(requestId, out);
+    return json(out);
+  } catch (e) {
+    /* GPT Round 4: release the idempotency claim on failure so a retry
+       with the same request_id can proceed instead of hitting a 409. */
+    if (requestId) await deleteRequest(requestId);
+    /* B12 / GPT F05 (11 Dec 2026): do not expose internal database error
+       messages in the public response. The detail stays in the server
+       logs; the client gets a generic message. */
+    console.error("add-entry failed:", e);
+    return json({ ok: false, error: "Entry could not be saved. Please retry or contact the administrator." }, 500);
+  }
+});
