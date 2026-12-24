@@ -189,6 +189,29 @@ a.doc{color:var(--teal);font-weight:600;text-decoration:none}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
 #toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#1c2733;color:#fff;padding:11px 18px;border-radius:10px;font-size:14px;z-index:200;box-shadow:0 8px 24px rgba(0,0,0,.3)}
 .empty{color:var(--muted);font-size:14px;padding:8px 0}
+/* ---------- Important Notes ---------- */
+.notes-head{background:linear-gradient(120deg,#0f2a43 0%,#0b4f5c 55%,#6c5ce7 130%);color:#fff;border-radius:14px;padding:16px 18px;margin:-4px 0 12px;box-shadow:0 6px 18px rgba(15,42,67,.25)}
+.notes-head h2{font-size:20px;padding-right:30px}
+.notes-head p{margin:5px 0 0;font-size:12.5px;color:#cfe3ee;line-height:1.5}
+#noteSearch{border-radius:999px;padding:11px 16px;border-color:#cfe0ea;background:#f7fbfd}
+#noteSearch:focus{border-color:var(--teal);background:#fff}
+.note-card{border-radius:16px;padding:16px 16px 14px;margin:12px 0;border:1px solid rgba(15,42,67,.07);border-left:6px solid var(--nc,#14919b);background:linear-gradient(135deg,var(--nbg,#e6f4f5) 0%,#ffffff 72%);box-shadow:0 4px 14px rgba(15,42,67,.10)}
+.note-card h3{font-size:17px;color:var(--nc,#0e7c86);margin-bottom:10px;overflow-wrap:anywhere}
+.note-line{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.72);border:1px solid rgba(15,42,67,.06);border-radius:11px;padding:8px 8px 8px 12px;margin:7px 0}
+.note-line .nl-text{flex:1;min-width:0;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.note-line .nl-label{color:var(--muted);font-weight:600}
+.note-line .nl-value{color:var(--ink);font-weight:700;cursor:pointer;border-radius:6px;padding:1px 3px;margin:-1px -3px;transition:background .15s ease}
+.note-line .nl-value:hover{background:rgba(20,145,155,.14)}
+.note-line .nl-value:active{background:rgba(20,145,155,.28)}
+.copy-btn{flex:none;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--nc,#14919b);color:var(--nc,#0e7c86);background:#fff;font-size:12px;font-weight:800;padding:7px 11px;border-radius:999px;cursor:pointer;transition:all .15s ease}
+.copy-btn:hover{background:var(--nc,#14919b);color:#fff}
+.copy-btn:active{transform:scale(.94)}
+.copy-btn.copied{background:var(--green);border-color:var(--green);color:#fff}
+.note-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.note-actions .btn-ghost{border-radius:999px;padding:8px 16px}
+.note-actions .copy-all{border-color:var(--nc,#14919b);color:var(--nc,#0e7c86);font-weight:800}
+.note-actions .copy-all:hover{background:var(--nc,#14919b);color:#fff}
+.note-actions .copy-all.copied{background:var(--green);border-color:var(--green);color:#fff}
 .acct-bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
 .acct-bar .a-name{width:170px;flex:none}
 .acct-bar .a-track{flex:1;height:14px;background:#eef1f5;border-radius:99px;overflow:hidden}
@@ -204,12 +227,91 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:8px 0 26px}
 .pt-change{font-size:13.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#f7f9fb;border:1px solid var(--line)}
 .pt-change.up{color:var(--green);background:#e3f5ec;border-color:#bce6d0}
 .pt-change.dn{color:var(--red);background:#fdeaea;border-color:#f5c2c0}
+.pt-change.sm{font-size:10px;padding:2px 8px;white-space:nowrap}
 .pt-svg-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
 .pt-svg{width:100%;min-width:520px;height:185px;display:block}
 .pt-note{font-size:12px;color:var(--muted);margin:6px 0 12px}
 .pt-ranges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
-.pt-range{font:inherit;font-size:12.5px;font-weight:700;padding:5px 12px;border-radius:999px;border:1px solid var(--line);background:#f7f9fb;color:var(--muted);cursor:pointer}
+.pt-range{font:inherit;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#f7f9fb;color:var(--muted);cursor:pointer}
 .pt-range.on{background:var(--teal);border-color:var(--teal);color:#fff}
+
+/* ---------- Market Analysis (24 Dec 2026 redesign) ---------- */
+.mkt-hero{background:linear-gradient(125deg,var(--navy) 0%,#0b4f5c 58%,var(--teal) 125%);color:#fff;border-radius:18px;padding:20px 22px;margin-bottom:16px;box-shadow:0 8px 24px rgba(15,42,67,.20)}
+.mkt-hero-top{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.mkt-eyebrow{font-size:11.5px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:#9fd8dc}
+.mkt-hero h2{font-size:24px;margin:4px 0 5px}
+.mkt-hero p{margin:0;color:#d7e7ef;font-size:13.5px;line-height:1.55;max-width:720px}
+.mkt-date{flex:none;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.32);border-radius:999px;padding:7px 12px;font-size:12px;font-weight:800}
+.mkt-hero-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.mkt-stat{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.20);border-radius:14px;padding:13px 14px;min-width:0}
+.mkt-stat span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#b9d9de}
+.mkt-stat b{display:block;font-size:clamp(19px,2.4vw,27px);margin-top:4px;overflow-wrap:anywhere}
+.mkt-stat small{display:block;color:#d7e7ef;font-size:12px;line-height:1.4;margin-top:3px}
+.mkt-up{color:#7ee2a8}.mkt-down{color:#ffb4a2}
+.mkt-progress{height:12px;background:rgba(255,255,255,.20);border-radius:99px;overflow:hidden;margin-top:14px}
+.mkt-progress i{display:block;height:100%;background:linear-gradient(90deg,var(--amber),var(--gold2));border-radius:99px;min-width:2px}
+.mkt-progress-note{font-size:12.5px;color:#d7e7ef;margin-top:7px;line-height:1.5}
+.mkt-section-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:4px 2px 12px}
+.mkt-section-head h2{font-size:19px;color:var(--navy)}
+.mkt-section-head p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.mkt-share-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:16px}
+.mkt-share{background:#fff;border:1px solid var(--line);border-top:5px solid var(--teal);border-radius:16px;padding:16px;box-shadow:0 3px 14px rgba(15,42,67,.08);min-width:0;text-align:left;color:var(--ink);width:100%}
+button.mkt-share{cursor:pointer;transition:transform .12s ease,box-shadow .12s ease}
+button.mkt-share:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,42,67,.14)}
+.mkt-share.next-buy{border-color:#f2c078;border-top-color:var(--amber);background:linear-gradient(180deg,#fff8ec,#fff 58%)}
+.mkt-share-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.mkt-symbol{font-size:17px;font-weight:900;color:var(--navy);overflow-wrap:anywhere}
+.mkt-company{font-size:12px;color:var(--muted);line-height:1.4;margin-top:2px;min-height:34px}
+.mkt-price{font-size:26px;font-weight:900;margin-top:10px}
+.mkt-change{font-size:12.5px;font-weight:800;margin-top:2px}
+.mkt-change.up{color:var(--green)}.mkt-change.down{color:var(--red)}.mkt-change.flat{color:var(--muted)}
+.mkt-badges{display:flex;gap:6px;flex-wrap:wrap;margin:11px 0}
+.mkt-badge{display:inline-block;border-radius:999px;padding:4px 8px;font-size:11px;font-weight:800;line-height:1.25}
+.mkt-badge.halal{background:#e3f5ec;color:#157347}.mkt-badge.partial{background:#fff3d6;color:#8a5a00}.mkt-badge.purify{background:#fdeaea;color:#a93226}.mkt-badge.plan{background:#e8f4fd;color:#1565c0}.mkt-badge.next{background:var(--amber);color:#231600}
+.mkt-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.mkt-metric{background:#f7f9fb;border:1px solid var(--line);border-radius:10px;padding:8px 9px;min-width:0}
+.mkt-metric span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted)}
+.mkt-metric b{display:block;font-size:14.5px;margin-top:2px;overflow-wrap:anywhere}
+.mkt-holding{border-top:1px dashed var(--line);padding-top:10px;font-size:12.5px;line-height:1.55;color:var(--muted)}
+.mkt-holding b{color:var(--ink)}
+.mkt-verdict{font-size:13px;line-height:1.55;margin-top:10px}
+.mkt-verdict b{color:var(--navy)}
+.mkt-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+.mkt-two>.card{margin-bottom:0}
+.mkt-fund{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;background:linear-gradient(135deg,#f4fbfb,#fff 70%)}
+.mkt-fund-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.mkt-fund h3{font-size:15.5px;color:var(--navy)}
+.mkt-fund .sub{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.45}
+.mkt-fund-value{text-align:right;flex:none}.mkt-fund-value b{font-size:19px}.mkt-fund-value span{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.mkt-mini-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:12px}
+.mkt-bar{height:13px;background:#eef1f5;border-radius:99px;overflow:hidden;margin-top:12px}
+.mkt-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#2bb3bd);border-radius:99px;min-width:2px}
+.mkt-plan-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.mkt-step{background:#f7f9fb;border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.mkt-step.active{background:#fff8ec;border-color:#f2c078}
+.mkt-step span{display:block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.mkt-step b{display:block;font-size:16px;margin-top:3px;color:var(--navy)}
+.mkt-step small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:3px}
+.mkt-calc{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.mkt-calc label{margin:0 0 5px}
+.mkt-calc-result{grid-column:1/-1;background:linear-gradient(120deg,#e6f4f5,#fff8ec);border:1px solid #cfe0ea;border-radius:12px;padding:13px 14px;font-size:14px;line-height:1.65}
+.mkt-calc-result b{color:var(--navy)}
+.mkt-sources{font-size:12.5px;color:var(--muted);line-height:1.65}
+.mkt-sources a{color:var(--teal-d);font-weight:700;text-decoration:none}
+.mkt-details{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.mkt-details summary{cursor:pointer;font-weight:800;color:var(--navy);font-size:14px}
+@media (max-width:1100px){.mkt-share-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:900px){
+  .mkt-hero{padding:17px}.mkt-hero-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mkt-share-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mkt-two{grid-template-columns:1fr}.mkt-two>.card{margin-bottom:16px}
+}
+@media (max-width:560px){
+  .mkt-share-grid{grid-template-columns:1fr}.mkt-company{min-height:0}
+  .mkt-plan-steps{grid-template-columns:1fr}.mkt-mini-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mkt-calc{grid-template-columns:1fr}.mkt-hero-grid{gap:9px}.mkt-stat{padding:11px}
+}
+
 /* tappable rows/pills: everything shows details on tap */
 .tap-row{cursor:pointer}
 .bar-row.tap-row:hover .bar-track, .acct-bar.tap-row:hover .a-track{background:#dbe3ea}
@@ -377,10 +479,18 @@ body.has-ticker footer{padding-bottom:110px}
 
   <!-- ===== MARKET ===== -->
   <div id="tab-market" class="hidden">
+    <div id="marketHero"></div>
+    <div class="mkt-section-head">
+      <div><h2>আপনার fixed 5 shares</h2><p>একই 5টা share, প্রতি মাসে plan অনুযায়ী কেনা। Card-এ tap করলে holding detail দেখা যাবে।</p></div>
+      <span class="mkt-badge plan">Monthly share buying: 5,000 Taka</span>
+    </div>
+    <div class="mkt-share-grid" id="marketHoldings"></div>
+    <div class="mkt-two">
+      <div class="card"><h2>Denmohor SIP</h2><div class="cap">Shanta + EDGE Al-Amin, মাসে মোট 4,000 Taka</div><div id="marketSip"></div></div>
+      <div class="card"><h2>Buy Plan + Calculator</h2><div class="cap">কত Taka দিলে কয়টা share আর বছরে কত dividend আসতে পারে</div><div id="marketBuy"></div></div>
+    </div>
     <div class="kpis four" id="marketKpis"></div>
     <div class="card"><h2 id="marketSummaryTitle">Market Summary</h2><div id="marketSummary"></div></div>
-    <div class="card"><h2>Worth Buying</h2><div id="marketBuy"></div></div>
-    <div class="card"><h2>Your Shares</h2><div id="marketHoldings"></div></div>
   </div>
 </div>
 <footer>Masum's Personal Finance &bull; Data loads live from Supabase.</footer>
@@ -436,9 +546,10 @@ const ADMIN_EMAIL = 'itsmbillah@gmail.com';
 const S = {
   user:null, loaded:false, accounts:[], categories:[], expenses:[], income:[], investTx:[],
   transfers:[], loans:[], loanPeople:[], daan:[], investments:[], dividends:[],
-  notes:[], specialDays:[], market:[], sharePrices:[], marketHistory:[], settings:{},
+  notes:[], specialDays:[], market:[], sharePrices:[], marketHistory:[], snapshots:[], settings:{},
   selectedMonth:'', months:[], trendRange:'all'
 };
+let SNAPSHOT_SAVED_FOR = ''; // date (YYYY-MM-DD) of the last daily snapshot upsert, once per day
 const settingsGet = (k, def) => (S.settings[k]!==undefined && S.settings[k]!=='' ? S.settings[k] : def);
 let LAST_RECENT = []; // recent transactions, for the tap-to-view detail modal
 
@@ -459,6 +570,7 @@ async function doLogin(){
 /* B1/F03 (Claude + GPT, 11 Dec 2026): if the initial load fails, show a
    clear error banner instead of an empty-looking dashboard. */
 async function enterApp(){
+  disarmAutoLock();
   $('#loginScreen').classList.add('hidden');
   $('#app').classList.remove('hidden');
   try{
@@ -470,6 +582,17 @@ async function enterApp(){
     toast('Data load failed: '+err.message);
   }
 }
+/* Auto-lock (Masum, 11 Dec 2026): lock when the screen turns off or the
+   app is closed. visibilitychange hidden fires on screen-off and on
+   switching away from the app; pagehide fires when the app/tab closes.
+   The flag is written synchronously so the lock holds even if the async
+   signOut cannot finish while the page is hidden. */
+function armAutoLock(){
+  try{ localStorage.setItem('mf_locked','1'); }catch(e){}
+  try{ sb.auth.signOut(); }catch(e){}
+}
+function autoLockArmed(){ try{ return localStorage.getItem('mf_locked')==='1'; }catch(e){ return false; } }
+function disarmAutoLock(){ try{ localStorage.removeItem('mf_locked'); }catch(e){} }
 async function doLogout(){
   await sb.auth.signOut();
   S.user = null;
@@ -520,7 +643,7 @@ async function loadTable(name, order){
 async function loadAll(){
   S.loaded = false;
   const [accounts, categories, expenses, income, investTx, transfers, loans,
-    loanPeople, daan, investments, dividends, notes, specialDays, market, settingsRows, sharePrices, marketHistory] =
+    loanPeople, daan, investments, dividends, notes, specialDays, market, settingsRows, sharePrices, marketHistory, snapshots] =
     await Promise.all([
       loadTable('accounts','sort_order'), loadTable('categories','sort_order'),
       loadTable('expenses','date'), loadTable('income','date'),
@@ -530,12 +653,13 @@ async function loadAll(){
       loadTable('dividends','payment_date'), loadTable('notes'),
       loadTable('special_days','date'), loadTable('market_analysis'),
       loadTable('settings'), loadTable('share_prices','date'),
-      loadTable('market_history','date')
+      loadTable('market_history','date'), loadTable('portfolio_snapshots','date')
     ]);
   S.accounts=accounts; S.categories=categories; S.expenses=expenses; S.income=income;
   S.investTx=investTx; S.transfers=transfers; S.loans=loans; S.loanPeople=loanPeople;
   S.daan=daan; S.investments=investments; S.dividends=dividends; S.notes=notes;
   S.specialDays=specialDays; S.market=market; S.sharePrices=sharePrices; S.marketHistory=marketHistory;
+  S.snapshots=snapshots;
   S.settings={}; settingsRows.forEach(r => S.settings[r.key]=r.value);
   S.loaded = true;
   buildMonths();
@@ -685,7 +809,24 @@ function compute(){
   /* F09 (GPT, 11 Dec 2026): track each dividend by its own status. The old
      code hid ALL upcoming dividends for a company once any dividend income
      mentioned that company, so a second upcoming dividend vanished. */
-  const upcomingDivs = S.dividends.filter(d=>d.status==='upcoming');
+  /* Auto-received (Masum, 14 Dec 2026): a dividend stops showing as
+     upcoming once a Dividend income row for that company is recorded near
+     its payment date (90 days before to 30 days after, since BEFTN can land
+     early). Per-row date window, so next year's dividend for the same
+     company is not hidden by this year's income. */
+  const divAutoReceived = d=>{
+    const code=String(d.company||'').trim(); if(!code) return false;
+    const pay=new Date(d.payment_date); if(isNaN(pay)) return false;
+    const re=new RegExp('\\b'+code.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i');
+    return S.income.some(r=>{
+      if(String(r.category||'').toLowerCase()!=='dividend') return false;
+      if(!re.test(String(r.details||''))) return false;
+      const rd=new Date(r.date); if(isNaN(rd)) return false;
+      const diff=(rd-pay)/86400000;
+      return diff>=-90 && diff<=30;
+    });
+  };
+  const upcomingDivs = S.dividends.filter(d=>d.status==='upcoming' && !divAutoReceived(d));
   // pace (current month only) - PERSONAL-ONLY (V34): fixed categories never alert.
   let pace=null, paceAlerts=[];
   if(isCur){
@@ -943,15 +1084,9 @@ function renderDaan(C){
 // from migration/price-history.json (30 Nov - 9 Dec 2026). Missing dates have no
 // data and are never invented or interpolated. The live point is computed at
 // runtime from S.investments.
-const PRICE_HISTORY = [
-  { date: '2026-11-30', shares: 5528.30, shanta: 7993.39, total: 13521.69 },
-  { date: '2026-12-01', shares: 5528.30, shanta: 7988.91, total: 13517.21 },
-  { date: '2026-12-03', shares: 5540.10, shanta: 7982.95, total: 13523.05 },
-  { date: '2026-12-06', shares: 5545.20, shanta: 7982.95, total: 13528.15 },
-  { date: '2026-12-07', shares: 5539.10, shanta: 7968.03, total: 13507.13 },
-  { date: '2026-12-08', shares: 5537.10, shanta: 7973.99, total: 13511.09 },
-  { date: '2026-12-09', shares: 5570.90, shanta: 7974.74, total: 13545.64 }
-];
+/* Portfolio trend history lives in Supabase (portfolio_snapshots), not in
+   the code (Masum, 11 Dec 2026): the old hardcoded PRICE_HISTORY points
+   were visible to anyone reading the public repo. */
 function renderInvestTab(C){
   const gain = round2(C.invVal-C.invCost);
   const pct = C.invCost>0 ? Math.round(gain/C.invCost*1000)/10 : 0;
@@ -974,7 +1109,7 @@ function renderInvestTab(C){
     + S.investments.map(s=>{ const cost=round2(Number(s.shares||0)*Number(s.avg_cost||0)), val=round2(Number(s.shares||0)*Number(s.current_price||0)); return '<tr class="tap-row" data-inv="'+esc(s.name)+'" onclick="openHoldingModal(this.dataset.inv)"><td>'+esc(s.name)+'</td><td class="num">'+fmt(s.shares)+'</td><td class="num">'+fmt(s.avg_cost)+'</td><td class="num">'+fmt(cost)+'</td><td class="num">'+fmt(s.current_price)+'</td><td class="num">'+fmt(val)+'</td><td class="num">'+fmt(val-cost)+'</td></tr>'; }).join('')
     + '<tr><td><b>Total active</b></td><td></td><td></td><td class="num"><b>'+fmt(C.invCost)+'</b></td><td></td><td class="num"><b>'+fmt(C.invVal)+'</b></td><td class="num"><b>'+fmt(gain)+'</b></td></tr></table></div>'
     : '<div class="empty">Holding data not migrated yet.</div>';
-  const pts = PRICE_HISTORY.map(p => ({ ...p, isLive: false }));
+  const pts = (S.snapshots || []).map(p => ({ date: String(p.date).slice(0,10), shares: Number(p.shares) || 0, shanta: Number(p.shanta) || 0, total: Number(p.total) || 0, isLive: false }));
   if (S.investments && S.investments.length) {
     const shantaVal = round2(S.investments.filter(x => /shanta/i.test(x.name || '')).reduce((a, x) => a + Number(x.shares || 0) * Number(x.current_price || 0), 0));
     const sharesVal = round2(S.investments.filter(x => !/shanta/i.test(x.name || '')).reduce((a, x) => a + Number(x.shares || 0) * Number(x.current_price || 0), 0));
@@ -985,6 +1120,12 @@ function renderInvestTab(C){
       const idx = pts.findIndex(p => p.date === todayKey);
       if (idx >= 0) pts[idx] = livePt;
       else pts.push(livePt);
+      /* Daily snapshot (Masum, 11 Dec 2026): save today's totals to Supabase
+         once per day so the trend history grows by itself. */
+      if (SNAPSHOT_SAVED_FOR !== todayKey) {
+        SNAPSHOT_SAVED_FOR = todayKey;
+        sb.from('portfolio_snapshots').upsert({ date: todayKey, shares: sharesVal, shanta: shantaVal, total: liveTotal }, { onConflict: 'date' }).then(({ error }) => { if (error) console.error('snapshot save failed', error.message); });
+      }
     }
   }
   /* Masum (11 Dec 2026): week / month / year filter for the trend. The range
@@ -1002,7 +1143,7 @@ function renderInvestTab(C){
   const diff = round2(lastPt.total - firstPt.total);
   const diffPct = firstPt.total > 0 ? (Math.round((diff / firstPt.total) * 10000) / 100).toFixed(2) : '0.00';
   const sign = diff >= 0 ? '+' : '-';
-  const W = 600, H = 185, padL = 48, padR = 54, padT = 28, padB = 32;
+  const W = 600, H = 205, padL = 48, padR = 54, padT = 28, padB = 48;
   const vals = chartPts.map(p => p.total);
   const minV = Math.min(...vals), maxV = Math.max(...vals);
   const spanV = (maxV - minV) || 1;
@@ -1014,25 +1155,45 @@ function renderInvestTab(C){
   }));
   const poly = coords.map(c => c.x + ',' + c.y).join(' ');
   const hasLive = chartPts.some(p => p.isLive);
+  const recPts = pts.filter(p => !p.isLive);
+  const recRange = recPts.length ? ' (' + shortDate(recPts[0].date) + ' - ' + shortDate(recPts[recPts.length - 1].date) + ')' : '';
   const noteTxt = (S.trendRange && S.trendRange !== 'all' ? 'Showing the last ' + ({'1W':'week','1M':'month','1Y':'year'})[S.trendRange] + ' (' + chartPts.length + ' of ' + pts.length + ' points). ' : '')
     + (hasLive
-    ? '7 recorded points (30 Nov - 9 Dec 2026) plus today\'s live value. Missing dates have no data and are not shown.'
-    : '7 recorded points (30 Nov - 9 Dec 2026). Missing dates have no data and are not shown.');
+    ? recPts.length + ' recorded points' + recRange + ' plus today\'s live value. Missing dates have no data and are not shown.'
+    : recPts.length + ' recorded points' + recRange + '. Missing dates have no data and are not shown.');
   const svgHtml = '<div class="pt-svg-wrap"><svg class="pt-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">'
     + '<line x1="' + padL + '" y1="' + (H - padB) + '" x2="' + (W - padR) + '" y2="' + (H - padB) + '" stroke="var(--line)" stroke-width="1"/>'
     + '<polyline fill="none" stroke="var(--teal)" stroke-width="2.5" points="' + poly + '"/>'
-    + coords.map(c => {
+    + coords.map((c, i) => {
         const dt = shortDate(c.pt.date) + (c.pt.isLive ? ' (Live)' : '');
         const col = c.pt.isLive ? 'var(--amber)' : 'var(--teal)';
+        /* Masum (18 Dec 2026): value labels overlapped each other.
+           Alternate them above / below the point (one up, next down)
+           so neighbouring labels never sit on the same line. */
+        const above = i % 2 === 0;
+        const labelY = above ? Math.max(12, c.y - 10) : Math.min(H - padB + 16, c.y + 19);
+        const anchor = i === 0 ? 'start' : (i === coords.length - 1 ? 'end' : 'middle');
+        /* Date labels: skip some when points are close together and
+           stagger the rest on two rows, so the right end (e.g. Dec 17 /
+           Dec 18 Live) never overlaps. The last date always shows. */
+        const labelEvery = stepX < 34 ? 3 : (stepX < 56 ? 2 : 1);
+        const isLast = i === coords.length - 1;
+        const showDate = (i % labelEvery === 0 || isLast) && !(labelEvery > 1 && i === coords.length - 2);
+        const dateY = i % 2 === 0 ? H - 24 : H - 9;
         return '<circle cx="' + c.x + '" cy="' + c.y + '" r="4.5" fill="' + col + '" stroke="#fff" stroke-width="1.5"/>'
-          + '<text x="' + c.x + '" y="' + (c.y - 9) + '" text-anchor="middle" font-size="10.5" font-weight="700" fill="var(--ink)">' + fmt(c.pt.total) + '</text>'
-          + '<text x="' + c.x + '" y="' + (H - 10) + '" text-anchor="middle" font-size="10" fill="var(--muted)">' + esc(dt) + '</text>';
+          + '<text x="' + c.x + '" y="' + labelY + '" text-anchor="' + anchor + '" font-size="10.5" font-weight="700" fill="var(--ink)">' + fmt(c.pt.total) + '</text>'
+          + (showDate ? '<text x="' + c.x + '" y="' + dateY + '" text-anchor="' + anchor + '" font-size="10" fill="var(--muted)">' + esc(dt) + '</text>' : '');
       }).join('')
     + '</svg></div>';
   const tblHtml = '<div class="table-wrap"><table><tr><th>Date</th><th class="num">Shares</th><th class="num">Shanta</th><th class="num">Total</th></tr>'
     + chartPts.slice().reverse().map(p => '<tr><td>' + esc(shortDate(p.date)) + (p.isLive ? ' <span class="badge inv">Live</span>' : '') + '</td><td class="num">' + fmt(p.shares) + '</td><td class="num">' + fmt(p.shanta) + '</td><td class="num"><b>' + fmt(p.total) + '</b></td></tr>').join('')
     + '</table></div>';
-  const rangeBtns = '<div class="pt-ranges">' + [['all','All'],['1W','1W'],['1M','1M'],['1Y','1Y']].map(([k,label]) => '<button type="button" class="pt-range' + ((S.trendRange||'all')===k ? ' on' : '') + '" onclick="setTrendRange(\'' + k + '\')">' + label + '</button>').join('') + '</div>';
+  /* Masum (11 Dec 2026): total portfolio P&L (vs total cost) as a SMALL
+     two-line pill in the range-button row, right side. Amount on one line,
+     % below on a slimmer line (smaller, lighter weight). One line cannot fit
+     beside the filters on his phone (it wrapped below twice). */
+  const totPct = C.invCost>0 ? (Math.abs(gain)/C.invCost*100).toFixed(2) : '0.00';
+  const rangeBtns = '<div class="pt-ranges">' + [['all','All'],['1W','1W'],['1M','1M'],['1Y','1Y']].map(([k,label]) => '<button type="button" class="pt-range' + ((S.trendRange||'all')===k ? ' on' : '') + '" onclick="setTrendRange(\'' + k + '\')">' + label + '</button>').join('') + '<span class="pt-change sm ' + (gain>=0 ? 'up' : 'dn') + '" style="margin-left:auto;align-self:center;text-align:center;line-height:1.3">' + (gain>=0 ? '+' : '-') + fmt(Math.abs(gain)) + ' BDT<br><span style="font-size:8.5px;font-weight:400">(' + (gain>=0 ? '+' : '-') + totPct + '%)</span></span></div>';
   $('#portfolioTrend').innerHTML =
     rangeBtns
     + '<div class="pt-head"><span class="note" style="margin:0">' + esc(shortDate(firstPt.date)) + ' to ' + esc(shortDate(lastPt.date)) + '</span>'
@@ -1040,9 +1201,18 @@ function renderInvestTab(C){
     + svgHtml
     + '<div class="pt-note">' + esc(noteTxt) + '</div>'
     + tblHtml;
+  /* Masum (11 Dec 2026): open the trend at the latest point. The chart is
+     wider than the card, so on load it showed the oldest (Nov) end and he
+     had to swipe to the latest. Scroll the chart wrap to the far right
+     after every render (initial open, tab switch, range change). */
+  const ptw = document.querySelector('#portfolioTrend .pt-svg-wrap');
+  if (ptw) { ptw.scrollLeft = ptw.scrollWidth; requestAnimationFrame(function(){ ptw.scrollLeft = ptw.scrollWidth; }); }
   const sipDay = Number(settingsGet('sip_day','15'))||15, sipAmt = Number(settingsGet('sip_amount','2000'))||2000, sipFund = settingsGet('sip_fund','Shanta Amanah Shariah Fund');
   let up = C.upcomingDivs.map(d=>'<div class="pill tap" data-co="'+esc(d.company)+'" onclick="openDividendModal(this.dataset.co)"><span>Dividend: '+esc(d.company)+'</span><b>'+fmt(d.amount)+' on '+esc(d.payment_date)+'</b></div>').join('');
-  up += '<div class="pill tap" onclick="openSipModal()"><span>SIP: '+esc(sipFund)+'</span><b>'+fmt(sipAmt)+' on the '+sipDay+'th</b></div>';
+  /* Auto-hide (Masum, 14 Dec 2026): any upcoming item disappears once its
+     work is done. SIP pill hides once this month's SIP is recorded. */
+  const sipPaidThisMonth = S.investTx.some(r=>String(r.date||'').slice(0,7)===dstr(todayDhaka()).slice(0,7) && /sip|shanta/i.test((r.category||'')+' '+(r.details||'')));
+  if(!sipPaidThisMonth) up += '<div class="pill tap" onclick="openSipModal()"><span>SIP: '+esc(sipFund)+'</span><b>'+fmt(sipAmt)+' on the '+sipDay+'th</b></div>';
   if(C.upcomingDivs.length) up = '<div class="pill tap" onclick="openDividendModal()"><span>Total dividends coming</span><b>'+fmt(C.upcomingDivs.reduce((a,d)=>a+Number(d.amount||0),0))+'</b></div>' + up;
   $('#comingUp').innerHTML = up;
 }
@@ -1059,14 +1229,18 @@ function renderLoans(C){
   $('#owedList').innerHTML = list(C.owedList) + (C.owedList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.owedTotal)+'</b></div>':'');
   $('#oweList').innerHTML = list(C.oweList) + (C.oweList.length?'<div class="pill"><span><b>Total</b></span><b>'+fmt(C.oweTotal)+'</b></div><div class="note">Net: '+(C.netOwe>0?'you owe '+fmt(C.netOwe):'you are owed '+fmt(Math.abs(C.netOwe)))+'</div><div class="note">Loan movements this month are tracked in the Loan section.</div>':'');
 }
-// Market snapshot: REAL data from the Sheet's Market Analysis tab, 9 Dec 2026 18:00.
-// The Supabase market_analysis table is EMPTY (the migration never populated
-// it), so this snapshot is shown until the table is filled. It is real data,
-// not invented, and it is clearly labelled with its date in the summary below.
-// When live rows exist, the app prefers them and only uses the snapshot for
-// the indices (the table has no index columns).
+// Market plan snapshot (24 Dec 2026): Masum fixed his portfolio at five
+// shares and asked for a smart, simple Market tab. Prices below are the
+// 24 Dec 2026 intraday snapshot he shared, fundamentals were checked on
+// StockNama and HalalStock on 23-24 Dec 2026, and fund figures come from
+// ReturnKoto data to 23 Dec 2026. Holdings, quantities, costs, account
+// cash and Shanta units always come live from Supabase. If the daily
+// database price rows are newer than this snapshot, renderMarket uses
+// those prices instead, so the daily cron can keep the tab current.
 const MARKET_SNAPSHOT = {
-  date: '9 Dec 2026, 18:00',
+  date: '24 Dec 2026',
+  dateISO: '2026-12-24',
+  indexDate: '9 Dec 2026, 18:00',
   indices: [
     {label:'DSEX', value:5614.95, change:'-6.68 (-0.12%)'},
     {label:'DSES', value:1078.31, change:'+0.71 (+0.07%)'},
@@ -1081,11 +1255,80 @@ const MARKET_SNAPSHOT = {
     {symbol:'DAFODILCOM', price:192.9, sessions:481, verdict:'Not for buying now', halal:true, reason:'Price 17.61% above SMA20 164.01, up 23.57% in 1 month. P/E 1205.62, EPS falling (2.18 to 0.16), price 14.95x NAV. Audit objections.'}
   ],
   holdings: {
-    LHB: {verdict:'Hold', halal:true, reason:'Near the averages, direction unclear; can hold, not for new buying now.'},
-    OLYMPIC: {verdict:'Hold', halal:true, reason:'Above both averages, up 4.25% in 1 month; can hold.'},
-    SQURPHARMA: {verdict:'Hold', halal:false, reason:'Below the averages, down 2.64% in 1 month; can hold with patience.'}
-  }
+    SQURPHARMA: {verdict:'Buy in December', halal:false, halalLabel:'Purification needed', reason:'Strong profit growth and low P/E. Interest income is high, so keep a purification হিসাব for the dividend.'},
+    MARICO: {verdict:'Buy in January', halal:true, halalLabel:'Halal strict pass', reason:'AAOIFI, S&P and MSCI strict screens pass. Dividend yield is high.'},
+    BERGERPBL: {verdict:'Hold / buy slowly', halal:true, halalLabel:'Halal strict pass', reason:'Strong company, but the price and P/E are high.'},
+    LHB: {verdict:'Hold', halal:true, halalLabel:'Halal strict pass', reason:'Highest dividend yield in the five. Watch profit swings.'},
+    OLYMPIC: {verdict:'Hold', halal:true, halalLabel:'Halal: AAOIFI + S&P', reason:'Stable food company. Dividend yield is low and MSCI screen does not pass.'}
+  },
+  shares: [
+    {symbol:'SQURPHARMA', name:'Square Pharmaceuticals', sector:'Pharma', price:213.90, changePct:0.28, eps:31.24, epsLabel:'EPS FY26', pe:6.83, dps:13.00, yieldPct:6.09, range52:'198.00 - 236.00', halalClass:'purify', halalLabel:'Purification needed', halalNote:'HalalStock: AAOIFI, S&P, MSCI screen pass করে না। Dividend purification 6.71% হিসাব রাখুন।', verdict:'সবচেয়ে সস্তা quality share। Profit growth শক্ত, P/E কম।', nextHint:'December buy plan'},
+    {symbol:'MARICO', name:'Marico Bangladesh', sector:'Consumer', price:2542.00, changePct:0.06, eps:206.09, epsLabel:'EPS FY26', pe:12.33, dps:207.50, yieldPct:8.17, range52:'2,531.00 - 2,946.50', halalClass:'halal', halalLabel:'Halal strict pass', halalNote:'HalalStock: AAOIFI, S&P, MSCI, তিনটাতেই strict pass।', verdict:'Dividend yield বেশি, company স্থির। দাম বেশি বলে অল্প share জমবে।', nextHint:'January buy plan'},
+    {symbol:'BERGERPBL', name:'Berger Paints Bangladesh', sector:'Paints', price:1514.80, changePct:0.09, eps:76.83, epsLabel:'EPS FY26', pe:19.70, dps:52.50, yieldPct:3.47, range52:'1,335.90 - 1,550.50', halalClass:'halal', halalLabel:'Halal strict pass', halalNote:'HalalStock: AAOIFI, S&P, MSCI, তিনটাতেই strict pass।', verdict:'Strong company, কিন্তু দাম আর P/E বেশি। ধীরে অল্প করে কিনুন।', nextHint:'Rotation-এ পরে'},
+    {symbol:'LHB', name:'LafargeHolcim Bangladesh', sector:'Cement', price:49.00, changePct:0.00, eps:4.40, epsLabel:'EPS FY25', pe:11.14, dps:4.00, yieldPct:8.16, range52:'46.60 - 62.40', halalClass:'halal', halalLabel:'Halal strict pass', halalNote:'HalalStock: AAOIFI, S&P, MSCI, তিনটাতেই strict pass।', verdict:'Dividend yield সবচেয়ে বেশি। Profit ওঠানামা খেয়াল রাখতে হবে।', nextHint:'Hold, rotation-এ add'},
+    {symbol:'OLYMPIC', name:'Olympic Industries', sector:'Food', price:142.50, changePct:-0.14, eps:10.00, epsLabel:'EPS FY26', pe:14.27, dps:3.50, yieldPct:2.45, range52:'132.90 - 170.50', halalClass:'partial', halalLabel:'Halal: AAOIFI + S&P', halalNote:'HalalStock: AAOIFI ও S&P strict pass, MSCI pass করে না।', verdict:'Stable food company, কিন্তু dividend yield কম।', nextHint:'Hold, rotation-এ add'}
+  ],
+  funds: [
+    {key:'shanta', name:'Shanta Amanah Shariah Fund', match:/shanta/i, nav:10.67, navDate:'23 Dec 2026', monthly:2000, return2y:5.41, return3y:-2.51, returnSince:4.52, note:'ReturnKoto: last 2 years 5.41%/yr, last 3 years -2.51%/yr, since Feb 2019 4.52%/yr. Dividend reinvested হিসাবে।'},
+    {key:'edge', name:'EDGE Al-Amin Shariah Consumer Fund', match:/edge/i, nav:11.30, navDate:'23 Dec 2026', monthly:2000, return2y:8.06, return3y:6.19, returnSince:4.28, note:'ReturnKoto: Shariah fund-গুলোর মধ্যে last 2 years-এ সেরা, 8.06%/yr. Dividend 2025-এ 0.30, 2026-এ 0.35 Taka/unit.'}
+  ]
 };
+let MARKET_CALC = {symbol:null, amount:5000};
+function mktPct(v, digits){ return (Number(v)||0).toFixed(digits==null?2:digits)+'%'; }
+function mktSigned(v){ const n=Number(v)||0; return (n>=0?'+ ':'- ')+fmt(Math.abs(n)); }
+function mktFindInvestment(symbol){
+  const sym=String(symbol||'').toUpperCase();
+  return (S.investments||[]).find(x=>String(x.symbol||'').toUpperCase()===sym)
+    || (S.investments||[]).find(x=>String(x.name||'').toUpperCase()===sym)
+    || (S.investments||[]).find(x=>x.kind==='share' && String(x.name||'').toUpperCase().indexOf(sym)>=0)
+    || null;
+}
+function mktLatestDbPrice(symbol){
+  const sym=String(symbol||'').toUpperCase();
+  const rows=[];
+  (S.sharePrices||[]).forEach(r=>{ if(String(r.symbol||'').toUpperCase()===sym && Number(r.price)>0) rows.push({date:String(r.date||'').slice(0,10), price:Number(r.price)}); });
+  (S.marketHistory||[]).forEach(r=>{ if(String(r.symbol||'').toUpperCase()===sym && Number(r.close)>0) rows.push({date:String(r.date||'').slice(0,10), price:Number(r.close)}); });
+  rows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  if(!rows.length) return null;
+  const last=rows[rows.length-1];
+  const prev=rows.length>1 ? rows[rows.length-2] : null;
+  return {date:last.date, price:last.price, changePct:(prev && prev.price>0 ? (last.price-prev.price)/prev.price*100 : null)};
+}
+function mktShareView(def){
+  const holding=mktFindInvestment(def.symbol);
+  const db=mktLatestDbPrice(def.symbol);
+  const useDb = !!(db && db.date>MARKET_SNAPSHOT.dateISO);
+  const price = useDb ? db.price : def.price;
+  const changePct = useDb && db.changePct!=null ? db.changePct : def.changePct;
+  const qty = holding ? Number(holding.shares||0) : 0;
+  const avgCost = holding && holding.avg_cost!=null && holding.avg_cost!=='' ? Number(holding.avg_cost) : null;
+  const cost = avgCost==null ? 0 : round2(qty*avgCost);
+  const value = round2(qty*price);
+  const gain = round2(value-cost);
+  return {def:def, holding:holding, price:price, changePct:changePct, priceDate:useDb?db.date:MARKET_SNAPSHOT.dateISO, priceSource:useDb?'database':'snapshot', qty:qty, avgCost:avgCost, cost:cost, value:value, gain:gain, gainPct:(cost>0?gain/cost*100:0), expectedDiv:round2(qty*def.dps)};
+}
+function mktMonthsToTarget(current, monthly, annualRate, target){
+  if(current>=target) return 0;
+  if(monthly<=0) return null;
+  const r=Math.pow(1+annualRate,1/12)-1;
+  if(r<=0) return Math.ceil((target-current)/monthly);
+  return Math.ceil(Math.log((target*r+monthly)/(current*r+monthly))/Math.log(1+r));
+}
+function updateMarketCalc(){
+  const sel=$('#mktCalcSymbol'), amtEl=$('#mktCalcAmount'), out=$('#mktCalcResult');
+  if(!sel || !amtEl || !out) return;
+  const def=MARKET_SNAPSHOT.shares.find(x=>x.symbol===sel.value) || MARKET_SNAPSHOT.shares[0];
+  const view=mktShareView(def);
+  const amount=Math.max(0, Number(amtEl.value)||0);
+  MARKET_CALC={symbol:def.symbol, amount:amount};
+  const shares=view.price>0 ? Math.floor(amount/view.price) : 0;
+  const spent=round2(shares*view.price);
+  const leftover=round2(amount-spent);
+  const div=round2(shares*def.dps);
+  const yoc=spent>0 ? div/spent*100 : 0;
+  out.innerHTML='<b>'+esc(def.symbol)+': '+fmt0(shares)+' shares</b> কিনতে পারবেন প্রায় '+fmt(spent)+' Taka দিয়ে। হাতে থাকবে '+fmt(leftover)+' Taka।<br>বছরে expected dividend প্রায় <b>'+fmt(div)+' Taka</b> ('+mktPct(yoc)+' yield on cost)। Commission, tax আর price change এখানে ধরা হয়নি, dividend guaranteed না।';
+}
+
 function verdictEn(v){
   const s=String(v||'');
   if(/নজরে রাখার মতো/.test(s)) return 'Worth watching';
@@ -1097,39 +1340,133 @@ function verdictEn(v){
   return s.replace(/ · হালাল.*$/,'');
 }
 function renderMarket(C){
-  // Live rows from Supabase use the real columns: symbol, sessions, verdict,
-  // is_halal. The table is currently empty, so the snapshot above is used.
   const live = (S.market||[]).filter(r=>r.symbol);
   const useLive = live.length>0;
-  const wl = useLive ? live.map(r=>({symbol:r.symbol, price:null, sessions:r.sessions, verdict:verdictEn(r.verdict), halal:!!r.is_halal, reason:String(r.verdict||'')})) : MARKET_SNAPSHOT.watchlist;
+  const views = MARKET_SNAPSHOT.shares.map(mktShareView);
+  const shareCost = round2(views.reduce((a,v)=>a+v.cost,0));
+  const shareValue = round2(views.reduce((a,v)=>a+v.value,0));
+  const shareGain = round2(shareValue-shareCost);
+  const shareGainPct = shareCost>0 ? shareGain/shareCost*100 : 0;
+  const expectedDivYear = round2(views.reduce((a,v)=>a+v.expectedDiv,0));
+  const expectedDivMonth = round2(expectedDivYear/12);
+  const yieldOnCost = shareCost>0 ? expectedDivYear/shareCost*100 : 0;
+  const goalPct = Math.min(100, expectedDivMonth/50000*100);
+  const brokerAcct = (S.accounts||[]).find(a=>/brac epl/i.test(a.name||''));
+  const brokerCash = brokerAcct ? Number(brokerAcct.balance||0) : 0;
+  const todayKey = dstr(todayDhaka());
+  const monthKeyNow = todayKey.slice(0,7);
+  const planSymbol = monthKeyNow<='2026-12' ? 'SQURPHARMA' : (monthKeyNow==='2027-01' ? 'MARICO' : null);
+  const planView = planSymbol ? views.find(v=>v.def.symbol===planSymbol) : null;
+  const plannedShares = planView && brokerCash>0 ? Math.floor(brokerCash/planView.price) : 0;
+  const plannedDiv = planView ? round2(plannedShares*planView.def.dps) : 0;
+  const heroNote = planView
+    ? 'এই মাসের plan: <b>'+esc(planView.def.symbol)+'</b>. BRAC EPL cash দিয়ে প্রায় '+fmt0(plannedShares)+' shares হলে বছরে আরও প্রায় '+fmt(plannedDiv)+' Taka dividend যোগ হতে পারে।'
+    : 'প্রতি মাসে 5,000 Taka এই fixed 5 shares-এর মধ্যেই rotation করে কিনুন।';
+  $('#marketHero').innerHTML =
+    '<div class="mkt-hero"><div class="mkt-hero-top"><div><div class="mkt-eyebrow">Market Analysis</div><h2>আপনার dividend portfolio</h2><p>Fixed 5 shares, মাসে 5,000 Taka share buying, আর Shanta + EDGE SIP দিয়ে denmohor saving। সব হিসাব এক জায়গায়, সহজ করে।</p></div><span class="mkt-date">Snapshot: '+esc(MARKET_SNAPSHOT.date)+'</span></div>'
+    +'<div class="mkt-hero-grid">'
+    +'<div class="mkt-stat"><span>Share value</span><b>'+fmt(shareValue)+'</b><small>Cost '+fmt(shareCost)+'</small></div>'
+    +'<div class="mkt-stat"><span>Gain / Loss</span><b class="'+(shareGain>=0?'mkt-up':'mkt-down')+'">'+mktSigned(shareGain)+'</b><small>'+(shareGain>=0?'+':'')+mktPct(shareGainPct)+' vs cost</small></div>'
+    +'<div class="mkt-stat"><span>Expected dividend</span><b>'+fmt(expectedDivYear)+' / year</b><small>'+fmt(expectedDivMonth)+' / month, yield on cost '+mktPct(yieldOnCost)+'</small></div>'
+    +'<div class="mkt-stat"><span>BRAC EPL cash</span><b>'+fmt(brokerCash)+'</b><small>'+(brokerAcct?esc(brokerAcct.name):'Account not found in database')+'</small></div>'
+    +'</div>'
+    +'<div class="mkt-progress"><i style="width:'+Math.max(0.4,goalPct)+'%"></i></div>'
+    +'<div class="mkt-progress-note">Goal: মাসে 50,000 Taka dividend. এখন expected '+fmt(expectedDivMonth)+' Taka/month, মানে goal-এর '+mktPct(goalPct,2)+'। '+heroNote+'</div></div>';
+
+  $('#marketHoldings').innerHTML = views.map(v=>{
+    const d=v.def;
+    const chgCls = v.changePct>0 ? 'up' : (v.changePct<0 ? 'down' : 'flat');
+    const chgTxt = (v.changePct>0?'+':'')+mktPct(v.changePct)+' today';
+    const isNext = planSymbol===d.symbol;
+    const holdingHtml = v.qty>0
+      ? '<b>'+fmt(v.qty)+' shares</b> আছে। Avg cost '+(v.avgCost==null?'not recorded':fmt(v.avgCost))+', value <b>'+fmt(v.value)+'</b>, gain/loss <b>'+mktSigned(v.gain)+' ('+(v.gainPct>=0?'+':'')+mktPct(v.gainPct,1)+')</b>.<br>Expected dividend: <b>'+fmt(v.expectedDiv)+' Taka/year</b>.'
+      : '<b>এখনো কেনা হয়নি।</b> Plan অনুযায়ী এই share-টাও portfolio-তে আসবে।';
+    const liveRow = live.find(r=>String(r.symbol||'').toUpperCase()===d.symbol);
+    const liveNote = liveRow ? '<br>Daily database verdict: '+esc(verdictEn(liveRow.verdict))+'.' : '';
+    const tap = v.holding ? 'data-inv="'+esc(v.holding.name)+'" onclick="openHoldingModal(this.dataset.inv)"' : 'data-sym="'+esc(d.symbol)+'" onclick="openWatchModal(this.dataset.sym)"';
+    return '<button type="button" class="mkt-share'+(isNext?' next-buy':'')+'" '+tap+'>'
+      +'<div class="mkt-share-top"><div><div class="mkt-symbol">'+esc(d.symbol)+'</div><div class="mkt-company">'+esc(d.name)+' · '+esc(d.sector)+'</div></div>'+(isNext?'<span class="mkt-badge next">Next buy</span>':'')+'</div>'
+      +'<div class="mkt-price">'+fmt(v.price)+'</div><div class="mkt-change '+chgCls+'">'+esc(chgTxt)+' · '+esc(v.priceSource==='database'?'database '+v.priceDate:'snapshot')+'</div>'
+      +'<div class="mkt-badges"><span class="mkt-badge '+esc(d.halalClass)+'">'+esc(d.halalLabel)+'</span><span class="mkt-badge plan">'+esc(d.nextHint)+'</span></div>'
+      +'<div class="mkt-metrics">'
+      +'<div class="mkt-metric"><span>'+esc(d.epsLabel)+'</span><b>'+fmt(d.eps)+'</b></div>'
+      +'<div class="mkt-metric"><span>P/E</span><b>'+fmt(d.pe)+'x</b></div>'
+      +'<div class="mkt-metric"><span>Dividend / share</span><b>'+fmt(d.dps)+'</b></div>'
+      +'<div class="mkt-metric"><span>Dividend yield</span><b>'+mktPct(d.yieldPct)+'</b></div>'
+      +'</div>'
+      +'<div class="mkt-holding">'+holdingHtml+'</div>'
+      +'<div class="mkt-verdict"><b>Verdict:</b> '+esc(d.verdict)+'<br><span class="note">'+esc(d.halalNote)+liveNote+'</span></div>'
+      +'</button>';
+  }).join('');
+
+  const fundViews = MARKET_SNAPSHOT.funds.map(f=>{
+    const row=(S.investments||[]).find(x=>f.match.test(x.name||''));
+    const units=row ? Number(row.shares||0) : 0;
+    const nav=row && Number(row.current_price)>0 ? Number(row.current_price) : f.nav;
+    const value=round2(units*nav);
+    const cost=row && row.avg_cost!=null && row.avg_cost!=='' ? round2(units*Number(row.avg_cost)) : 0;
+    return {def:f,row:row,units:units,nav:nav,value:value,cost:cost};
+  });
+  const denmohorValue=round2(fundViews.reduce((a,v)=>a+v.value,0));
+  const denmohorTarget=150000;
+  const denmohorPct=Math.min(100,denmohorValue/denmohorTarget*100);
+  const monthsNoReturn=mktMonthsToTarget(denmohorValue,4000,0,denmohorTarget);
+  const monthsAt6=mktMonthsToTarget(denmohorValue,4000,0.06,denmohorTarget);
+  $('#marketSip').innerHTML =
+    '<div class="pill"><span>Denmohor saved so far</span><b>'+fmt(denmohorValue)+' / '+fmt(denmohorTarget)+'</b></div>'
+    +'<div class="mkt-bar"><i style="width:'+Math.max(1,denmohorPct)+'%"></i></div>'
+    +'<div class="note">'+mktPct(denmohorPct,1)+' complete. মাসে 4,000 Taka করে দিলে return ছাড়া প্রায় '+monthsNoReturn+' months, আর বছরে 6% return ধরলে প্রায় '+monthsAt6+' months লাগতে পারে। এটা estimate, guaranteed না।</div>'
+    + fundViews.map(v=>{
+      const f=v.def;
+      const status = f.key==='edge' && v.units<=0 ? 'SIP request submitted, approval pending. First debit expected 10 Jan 2027 if activated.' : 'SIP চলছে, মাসে '+fmt(f.monthly)+' Taka.';
+      return '<div class="mkt-fund"><div class="mkt-fund-head"><div><h3>'+esc(f.name)+'</h3><div class="sub">'+esc(status)+'</div></div><div class="mkt-fund-value"><b>'+fmt(v.value)+'</b><span>current value</span></div></div>'
+        +'<div class="mkt-mini-grid">'
+        +'<div class="mkt-metric"><span>Units</span><b>'+fmt(v.units)+'</b></div>'
+        +'<div class="mkt-metric"><span>NAV</span><b>'+fmt(v.nav)+'</b></div>'
+        +'<div class="mkt-metric"><span>Monthly SIP</span><b>'+fmt(f.monthly)+'</b></div>'
+        +'<div class="mkt-metric"><span>Return 2y</span><b>'+mktPct(f.return2y)+'/yr</b></div>'
+        +'<div class="mkt-metric"><span>Return 3y</span><b>'+mktPct(f.return3y)+'/yr</b></div>'
+        +'<div class="mkt-metric"><span>Since start</span><b>'+mktPct(f.returnSince)+'/yr</b></div>'
+        +'</div><div class="note">NAV date: '+esc(f.navDate)+'. '+esc(f.note)+'</div></div>';
+    }).join('');
+
+  if(!MARKET_CALC.symbol) MARKET_CALC.symbol=planSymbol || 'SQURPHARMA';
+  const decActive=monthKeyNow<='2026-12', janActive=monthKeyNow==='2027-01';
+  $('#marketBuy').innerHTML =
+    '<div class="mkt-plan-steps">'
+    +'<div class="mkt-step'+(decActive?' active':'')+'"><span>December 2026</span><b>SQURPHARMA</b><small>Month-end 30/31 Dec closing দেখে BRAC EPL cash দিয়ে কেনা।</small></div>'
+    +'<div class="mkt-step'+(janActive?' active':'')+'"><span>January 2027</span><b>MARICO</b><small>মাসের 5,000 Taka দিয়ে Marico শুরু।</small></div>'
+    +'<div class="mkt-step'+(!decActive&&!janActive?' active':'')+'"><span>Every month</span><b>5,000 rotation</b><small>Square, Marico, Berger, LHB, Olympic. এই 5টার বাইরে না।</small></div>'
+    +'</div>'
+    +'<div class="mkt-calc"><div><label for="mktCalcSymbol">Share</label><select id="mktCalcSymbol" onchange="updateMarketCalc()">'
+    + MARKET_SNAPSHOT.shares.map(d=>'<option value="'+esc(d.symbol)+'"'+(MARKET_CALC.symbol===d.symbol?' selected':'')+'>'+esc(d.symbol)+' · '+fmt(d.price)+'</option>').join('')
+    +'</select></div><div><label for="mktCalcAmount">Amount (Taka)</label><input id="mktCalcAmount" type="number" min="0" step="100" inputmode="numeric" value="'+esc(MARKET_CALC.amount)+'" oninput="updateMarketCalc()"></div>'
+    +'<div class="mkt-calc-result" id="mktCalcResult"></div></div>'
+    +'<div class="note">Calculator snapshot price ব্যবহার করে। কেনার আগে BRAC EPL app-এ live price দেখে নিন।</div>';
+  updateMarketCalc();
+
   const idx = MARKET_SNAPSHOT.indices;
   $('#marketKpis').innerHTML =
     kpiCard('dsex','DSEX',fmt(idx[0].value),idx[0].change,true,'c-navy') +
     kpiCard('dses','DSES',fmt(idx[1].value),idx[1].change,true,'c-teal') +
     kpiCard('ds30','DS30',fmt(idx[2].value),idx[2].change,true,'c-purple') +
     kpiCard('turn','Turnover',fmt(idx[3].value)+' mn',idx[3].change,true,'c-amber');
-  const srcNote = useLive ? 'Live data from the database.' : 'Snapshot as of '+MARKET_SNAPSHOT.date+' (from the Sheet). The database market table is empty, so live updates are pending.';
-  $('#marketSummary').innerHTML = '<div class="note">'+srcNote+'</div><div class="pill"><span>Market status</span><b>DSE closed Fri-Sat</b></div><div class="pill"><span>Watchlist symbols</span><b>'+wl.length+'</b></div><div class="pill tap" onclick="openKpiModal(\'invval\', compute())"><span>Your holdings</span><b>'+fmt0(S.investments.filter(x=>x.kind==='share').reduce((a,x)=>a+Number(x.shares||0),0))+' shares</b></div>';
-  $('#marketBuy').innerHTML = wl.length ? wl.map(r=>{
-    const halalTag = r.halal ? 'Halal' : 'Not halal';
-    return '<div class="pill tap" data-sym="'+esc(r.symbol)+'" onclick="openWatchModal(this.dataset.sym)"><span>'+esc(r.symbol)+(r.price!=null?' · '+fmt(r.price):'')+' ('+(r.sessions||'')+' sessions)</span><b>'+esc(r.verdict)+'</b></div><div class="note">'+esc(r.reason)+' · '+halalTag+'</div>';
-  }).join('') : '<div class="empty">No watchlist data.</div>';
-  // Your shares: live prices from the investments table, verdict and halal
-  // from the live rows or the snapshot.
-  const holds = S.investments.filter(x=>x.kind==='share');
-  $('#marketHoldings').innerHTML = holds.length ? holds.map(x=>{
-    const sym = String(x.symbol||x.name||'').toUpperCase();
-    const liveRow = useLive ? live.find(r=>String(r.symbol||'').toUpperCase()===sym) : null;
-    const snap = MARKET_SNAPSHOT.holdings[sym];
-    const verdict = liveRow ? verdictEn(liveRow.verdict) : (snap ? snap.verdict : '');
-    const halal = liveRow ? !!liveRow.is_halal : (snap ? snap.halal : null);
-    const val = round2(Number(x.shares||0)*Number(x.current_price||0));
-    const cost = round2(Number(x.shares||0)*Number(x.avg_cost||0));
-    const gpct = cost ? Math.round((val-cost)/cost*1000)/10 : 0;
-    const halalTag = halal===null ? '' : (halal ? ' · Halal' : ' · Not halal');
-    const reason = liveRow ? String(liveRow.verdict||'') : (snap ? snap.reason : '');
-    return '<div class="pill tap" data-inv="'+esc(x.name)+'" onclick="openHoldingModal(this.dataset.inv)"><span>'+esc(sym)+' · '+fmt(x.current_price)+' ('+fmt(x.shares)+' shares)</span><b>'+(gpct>=0?'+':'')+gpct+'%</b></div><div class="note">Value '+fmt(val)+' · Cost '+fmt(cost)+' · '+esc(verdict)+halalTag+(reason?' · '+esc(reason):'')+'</div>';
-  }).join('') : '<div class="empty">No share holdings.</div>';
+  const latestLive = useLive ? live.map(r=>String(r.updated_at||'')).sort().pop() : '';
+  const wl = useLive ? live.map(r=>({symbol:r.symbol, price:null, sessions:r.sessions, verdict:verdictEn(r.verdict), halal:!!r.is_halal, reason:String(r.verdict||'')})) : MARKET_SNAPSHOT.watchlist;
+  $('#marketSummary').innerHTML =
+    '<div class="pill"><span>Fixed portfolio</span><b>5 shares</b></div>'
+    +'<div class="pill"><span>Share price snapshot</span><b>'+esc(MARKET_SNAPSHOT.date)+'</b></div>'
+    +'<div class="pill"><span>Daily database analysis</span><b>'+(useLive?wl.length+' symbols':'not loaded yet')+'</b></div>'
+    +(latestLive?'<div class="pill"><span>Database updated</span><b>'+esc(latestLive.slice(0,10))+'</b></div>':'')
+    +'<div class="pill"><span>Market status</span><b>DSE closed Fri-Sat</b></div>'
+    +'<div class="note">Index cards are a dated snapshot from '+esc(MARKET_SNAPSHOT.indexDate)+'. Holdings, cash, units and costs are live from Supabase. Newer database prices replace the snapshot price automatically.</div>'
+    +'<details class="mkt-details"><summary>Daily watchlist details ('+wl.length+')</summary>'
+    +(wl.length ? wl.map(r=>{
+      const halalTag = r.halal ? 'Halal' : 'Not halal';
+      return '<div class="pill tap" data-sym="'+esc(r.symbol)+'" onclick="openWatchModal(this.dataset.sym)"><span>'+esc(r.symbol)+(r.price!=null?' · '+fmt(r.price):'')+' ('+(r.sessions||'')+' sessions)</span><b>'+esc(r.verdict)+'</b></div><div class="note">'+esc(r.reason)+' · '+halalTag+'</div>';
+    }).join('') : '<div class="empty">No watchlist data.</div>')
+    +'</details>'
+    +'<div class="mkt-sources" style="margin-top:12px">Sources, checked 23-24 Dec 2026: <a href="https://stocknama.com/" target="_blank" rel="noopener">StockNama</a> for price, EPS, P/E and dividend; <a href="https://halalstock.bd/" target="_blank" rel="noopener">HalalStock</a> for AAOIFI, S&amp;P and MSCI screening; <a href="https://returnkoto.com/" target="_blank" rel="noopener">ReturnKoto</a> for fund NAV and return. Past return future return guarantee করে না।</div>';
 }
 function shortDate(ds){
   const d=new Date(String(ds||'')+'T00:00:00');
@@ -1302,7 +1639,7 @@ function openKpiModal(id, C){
   } else if(id==='dsex' || id==='dses' || id==='ds30' || id==='turn'){
     const idxMap = {dsex:0, dses:1, ds30:2, turn:3};
     const ix = MARKET_SNAPSHOT.indices[idxMap[id]];
-    h='<h2>'+esc(ix.label)+'</h2><div class="note">Snapshot as of '+MARKET_SNAPSHOT.date+' (from the Sheet). The database market table is empty, so live updates are pending.</div>'
+    h='<h2>'+esc(ix.label)+'</h2><div class="note">Index snapshot as of '+MARKET_SNAPSHOT.indexDate+'. Share cards use the newer '+MARKET_SNAPSHOT.date+' snapshot or newer database prices.</div>'
       +'<div class="pill"><span>'+esc(ix.label)+'</span><b>'+fmt(ix.value)+(id==='turn'?' mn':'')+'</b></div>'
       +'<div class="pill"><span>Change</span><b>'+esc(ix.change)+'</b></div>'
       +(id==='turn' ? '<div class="note">Total value of shares traded on the Dhaka Stock Exchange that day.</div>' : '<div class="note">DSE closed Friday and Saturday.</div>');
@@ -1373,7 +1710,7 @@ function openHoldingModal(name){
     +'<div class="pill"><span>Gain / Loss</span><b>'+(g>=0?'+ ':'- ')+fmt(Math.abs(g))+' ('+gp+'%)</b></div>';
   if(s.kind) h+='<div class="pill"><span>Type</span><b>'+esc(s.kind)+'</b></div>';
   if(s.note) h+='<div class="note">'+esc(s.note)+'</div>';
-  if(snap) h+='<div class="note">Verdict: '+esc(snap.verdict)+' · '+(snap.halal?'Halal':'Not halal')+' · '+esc(snap.reason)+'</div>';
+  if(snap) h+='<div class="note">Verdict: '+esc(snap.verdict)+' · '+esc(snap.halalLabel||(snap.halal?'Halal':'Not halal'))+' · '+esc(snap.reason)+'</div>';
   if(div) h+='<div class="pill"><span>Dividend ('+esc(divStatus)+')</span><b>'+fmt(div.amount)+' on '+esc(div.payment_date)+'</b></div>';
   if(/shanta/i.test(s.name||'')){
     const sipDay=settingsGet('sip_day','15'), sipAmt=Number(settingsGet('sip_amount','2000'))||2000;
@@ -1464,6 +1801,22 @@ function openSipModal(){
 function openWatchModal(symbol){
   const sym = String(symbol||'').toUpperCase();
   const live = (S.market||[]).find(r=>String(r.symbol||'').toUpperCase()===sym);
+  const def = MARKET_SNAPSHOT.shares.find(r=>r.symbol===sym);
+  if(def){
+    const v=mktShareView(def);
+    let h='<h2>'+esc(sym)+' · '+esc(def.name)+'</h2>'
+      +'<div class="note">Snapshot '+esc(MARKET_SNAPSHOT.date)+', checked with StockNama and HalalStock on 23-24 Dec 2026.</div>'
+      +'<div class="pill"><span>Price</span><b>'+fmt(v.price)+' ('+(v.changePct>0?'+':'')+mktPct(v.changePct)+')</b></div>'
+      +'<div class="pill"><span>'+esc(def.epsLabel)+'</span><b>'+fmt(def.eps)+'</b></div>'
+      +'<div class="pill"><span>P/E</span><b>'+fmt(def.pe)+'x</b></div>'
+      +'<div class="pill"><span>Dividend / share</span><b>'+fmt(def.dps)+' Taka</b></div>'
+      +'<div class="pill"><span>Dividend yield</span><b>'+mktPct(def.yieldPct)+'</b></div>'
+      +'<div class="pill"><span>52-week range</span><b>'+esc(def.range52)+'</b></div>'
+      +'<div class="pill"><span>Halal status</span><b>'+esc(def.halalLabel)+'</b></div>'
+      +'<div class="pill"><span>Plan</span><b>'+esc(def.nextHint)+'</b></div>'
+      +'<div class="note">'+esc(def.verdict)+' '+esc(def.halalNote)+(live?' Daily database verdict: '+esc(verdictEn(live.verdict))+'.':'')+'</div>';
+    openModal(h); return;
+  }
   const snap = MARKET_SNAPSHOT.watchlist.find(r=>r.symbol===sym);
   if(!live && !snap){ toast('Symbol not found.'); return; }
   const verdict = live ? verdictEn(live.verdict) : snap.verdict;
@@ -1472,7 +1825,7 @@ function openWatchModal(symbol){
   const price = snap ? snap.price : null;
   const sessions = live ? live.sessions : (snap ? snap.sessions : null);
   let h='<h2>'+esc(sym)+'</h2>'
-    +'<div class="note">'+(live?'Live data from the database.':'Snapshot as of '+MARKET_SNAPSHOT.date+' (from the Sheet). The database market table is empty, so live updates are pending.')+'</div>'
+    +'<div class="note">'+(live?'Live data from the database.':'Watchlist snapshot as of '+MARKET_SNAPSHOT.indexDate+'.')+'</div>'
     +(price!=null?'<div class="pill"><span>Price</span><b>'+fmt(price)+'</b></div>':'')
     +(sessions!=null?'<div class="pill"><span>History</span><b>'+sessions+' sessions</b></div>':'')
     +'<div class="pill"><span>Verdict</span><b>'+esc(verdict)+'</b></div>'
@@ -2074,13 +2427,83 @@ function openSettings(){
     +'<div class="note">Masum\'s Personal Finance • Version 1.0<br>Logged in as: '+esc(ADMIN_EMAIL)+'<br>Data is stored in Supabase and loads live.</div>');
   updateSalaryDaanPreview();
 }
+const NOTE_COLORS = [
+  ['#0e7c86','#e2f2f3'], ['#6c5ce7','#efedfd'], ['#d6336c','#fdeef4'],
+  ['#b7791f','#fdf3e0'], ['#1565c0','#e8f1fc'], ['#1f9d63','#e6f5ec'],
+  ['#e4572e','#fdeee8']
+];
+function noteLines(body){
+  return String(body||'').split(/[;\n]/).map(s=>s.trim()).filter(Boolean);
+}
+function noteLineParts(line){
+  const i = line.indexOf(':');
+  if(i>0 && i<=45){
+    const value = line.slice(i+1).trim();
+    if(value) return { label: line.slice(0,i).trim(), value };
+  }
+  return { label:'', value: line };
+}
+async function copyText(text, btn){
+  let ok = false;
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    }
+  }catch(e){ ok = false; }
+  if(!ok){
+    // Fallback for older browsers / non-secure contexts.
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly','');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try{ ta.setSelectionRange(0, ta.value.length); }catch(e){}
+    try{ ok = document.execCommand('copy'); }catch(e){ ok = false; }
+    ta.remove();
+  }
+  if(btn && ok){
+    const old = btn.innerHTML;
+    btn.classList.add('copied');
+    btn.innerHTML = '✓ Copied';
+    setTimeout(()=>{ btn.classList.remove('copied'); btn.innerHTML = old; }, 1400);
+  }
+  toast(ok ? 'Copied ✓' : 'Copy failed. Long-press the text to copy.');
+  return ok;
+}
+function copyNoteLine(id, idx, btn){
+  const n = S.notes.find(x=>String(x.id)===String(id)); if(!n) return;
+  const line = noteLines(n.body)[idx]; if(line==null) return;
+  copyText(noteLineParts(line).value, btn);
+}
+function copyNoteAll(id, btn){
+  const n = S.notes.find(x=>String(x.id)===String(id)); if(!n) return;
+  copyText(n.title + '\n' + noteLines(n.body).join('\n'), btn);
+}
+function noteCard(n, i){
+  const c = NOTE_COLORS[i % NOTE_COLORS.length];
+  const lines = noteLines(n.body).map((line, idx)=>{
+    const p = noteLineParts(line);
+    const label = p.label ? '<span class="nl-label">'+esc(p.label)+': </span>' : '';
+    return '<div class="note-line"><div class="nl-text">'+label
+      + '<span class="nl-value" title="Tap to copy" data-note-id="'+esc(n.id)+'" onclick="copyNoteLine(this.dataset.noteId,'+idx+',this.parentElement.nextElementSibling)">'+esc(p.value)+'</span></div>'
+      + '<button class="copy-btn" data-note-id="'+esc(n.id)+'" onclick="copyNoteLine(this.dataset.noteId,'+idx+',this)">⧉ Copy</button></div>';
+  }).join('');
+  return '<div class="note-card" style="--nc:'+c[0]+';--nbg:'+c[1]+'"><h3>'+esc(n.title)+'</h3>'
+    + (lines || '<div class="empty">No details.</div>')
+    + '<div class="note-actions"><button class="btn-ghost copy-all" data-note-id="'+esc(n.id)+'" onclick="copyNoteAll(this.dataset.noteId,this)">⧉ Copy all</button>'
+    + '<button class="btn-ghost" onclick="editNote(\''+n.id+'\')">Edit</button></div></div>';
+}
 function openNotes(){
   editingNoteId = null;
   const q = ($('#noteSearch')?$('#noteSearch').value:'').toLowerCase();
   const list = S.notes.filter(n=>!q || (n.title+' '+n.body).toLowerCase().includes(q));
-  openModal('<h2>Important Notes</h2><input id="noteSearch" placeholder="Search..." value="'+esc($('#noteSearch')?$('#noteSearch').value:'')+'" oninput="openNotes()">'
-    + (list.length ? list.map(n=>'<div class="card" style="margin:10px 0"><h3>'+esc(n.title)+'</h3><div class="note">'+esc(n.body).replace(/;/g,'<br>')+'</div><button class="btn-ghost" style="margin-top:8px" onclick="editNote(\''+n.id+'\')">Edit</button></div>').join('') : '<div class="empty">No notes.</div>')
-    + '<h3>New note / update</h3><label>Title</label><input id="noteTitle"><label>Details (use ; for separate lines)</label><textarea id="noteBody" rows="3"></textarea><button class="btn-primary" onclick="saveNote()">Save</button>');
+  openModal('<div class="notes-head"><h2>Important Notes</h2><p>Tap any value, or its Copy button, to copy it.</p></div>'
+    + '<input id="noteSearch" placeholder="Search..." value="'+esc($('#noteSearch')?$('#noteSearch').value:'')+'" oninput="openNotes()">'
+    + (list.length ? list.map((n,i)=>noteCard(n,i)).join('') : '<div class="empty">No notes.</div>')
+    + '<h3 style="margin-top:18px">New note / update</h3><label>Title</label><input id="noteTitle"><label>Details (use ; for separate lines)</label><textarea id="noteBody" rows="3"></textarea><button class="btn-primary" onclick="saveNote()">Save</button>');
   // Re-rendering the modal on every keystroke destroys the search input, so
   // restore focus (cursor at the end) or the user can only type one letter.
   const ns = $('#noteSearch');
@@ -2146,6 +2569,14 @@ function switchTab(name){
   $$('.tabs button, .bottomnav button').forEach(b=>b.classList.toggle('active', b.dataset.tab===name));
   ['overview','invest','market'].forEach(t=>$('#tab-'+t).classList.toggle('hidden', t!==name));
   window.scrollTo({top:0});
+  /* Masum (11 Dec 2026): the trend chart is wider than the card. renderAll
+     runs while this tab is hidden, so its scroll-to-latest there cannot take
+     effect; scroll again here, once the tab is visible, so opening the tab
+     shows the latest point instead of November. */
+  if(name==='invest'){
+    const ptw = document.querySelector('#portfolioTrend .pt-svg-wrap');
+    if(ptw){ requestAnimationFrame(function(){ ptw.scrollLeft = ptw.scrollWidth; }); }
+  }
 }
 function init(){
   if(!initSb()) return;
@@ -2175,10 +2606,16 @@ function init(){
   $('#mLogout').onclick = ()=>{ doLogout(); };
   $$('.tabs button, .bottomnav button').forEach(b=>{ b.onclick=()=>switchTab(b.dataset.tab); });
   $('#fabAdd').onclick = ()=>openEntryMenu();
+  document.addEventListener('visibilitychange', ()=>{ if(document.hidden) armAutoLock(); });
+  window.addEventListener('pagehide', armAutoLock);
   sb.auth.getSession().then(({data})=>{
-    if(data.session){ S.user=data.session.user; enterApp(); }
+    if(autoLockArmed()){
+      disarmAutoLock();
+      if(data.session){ sb.auth.signOut(); }
+      /* locked: stay on the login screen, PIN required */
+    } else if(data.session){ S.user=data.session.user; enterApp(); }
   });
-  sb.auth.onAuthStateChange((_ev, session)=>{ if(session && !S.user){ S.user=session.user; enterApp(); } });
+  sb.auth.onAuthStateChange((_ev, session)=>{ if(session && !S.user && !autoLockArmed()){ S.user=session.user; enterApp(); } });
 }
 init();
 </script>
