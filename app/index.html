@@ -511,6 +511,13 @@ body.has-ticker footer{padding-bottom:110px}
     <p>Enter your password to open the app.</p>
     <input id="loginPass" type="password" inputmode="numeric" autocomplete="current-password" placeholder="••••">
     <button id="loginBtn">Login</button>
+    <button id="forgotBtn" type="button" style="background:none;color:var(--teal);font-weight:600;margin-top:6px">Forgot password?</button>
+    <div id="resetBox" class="hidden">
+      <p>Set a new password for your account.</p>
+      <input id="resetPass" type="password" inputmode="numeric" autocomplete="new-password" placeholder="New password (min 6)">
+      <input id="resetPass2" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Confirm new password">
+      <button id="resetBtn" type="button">Set new password</button>
+    </div>
     <div id="loginErr"></div>
   </div>
 </div>
@@ -701,6 +708,42 @@ async function doLogin(){
   S.user = data.user;
   enterApp();
 }
+/* Forgot password (30 Dec 2026): email reset link via Supabase Auth.
+   The link returns here with type=recovery; then a new password is set
+   with updateUser. Password is never sent in chat. */
+let RECOVERY = /type=recovery/.test(location.hash) || /type=recovery/.test(location.search);
+async function doForgot(){
+  const btn=$('#forgotBtn'); btn.disabled=true; $('#loginErr').textContent='';
+  const redirectTo = location.origin + location.pathname;
+  const { error } = await sb.auth.resetPasswordForEmail(ADMIN_EMAIL, { redirectTo });
+  btn.disabled=false;
+  $('#loginErr').style.color = error ? 'var(--red)' : 'var(--green)';
+  $('#loginErr').textContent = error
+    ? 'Reset email could not be sent: '+error.message
+    : 'Password reset link sent to your email. Open it to set a new password.';
+}
+async function doResetPassword(){
+  const pw=$('#resetPass').value.trim(), pw2=$('#resetPass2').value.trim();
+  if(pw.length<6){ $('#loginErr').textContent='New password must be at least 6 characters.'; return; }
+  if(pw!==pw2){ $('#loginErr').textContent='New passwords do not match.'; return; }
+  $('#resetBtn').disabled=true;
+  const { error } = await sb.auth.updateUser({ password: pw });
+  $('#resetBtn').disabled=false;
+  if(error){ $('#loginErr').style.color='var(--red)'; $('#loginErr').textContent='Could not set password: '+error.message; return; }
+  RECOVERY=false;
+  history.replaceState(null,'',location.pathname);
+  $('#resetBox').classList.add('hidden');
+  $('#loginErr').style.color='var(--green)';
+  $('#loginErr').textContent='Password updated. Login with your new password.';
+  await sb.auth.signOut();
+}
+function showRecovery(){
+  RECOVERY=true; disarmAutoLock();
+  $('#app').classList.add('hidden');
+  $('#loginScreen').classList.remove('hidden');
+  $('#resetBox').classList.remove('hidden');
+  $('#loginErr').textContent='Enter a new password to finish resetting.';
+}
 /* B10 (Claude, 11 Dec 2026): the Create Account button and doSignup were
    removed. This is a single-user app; new signups are also disabled in
    Supabase Auth so no one can create an account from outside. */
@@ -725,6 +768,7 @@ async function enterApp(){
    The flag is written synchronously so the lock holds even if the async
    signOut cannot finish while the page is hidden. */
 function armAutoLock(){
+  if(RECOVERY) return;
   try{ localStorage.setItem('mf_locked','1'); }catch(e){}
   try{ sb.auth.signOut(); }catch(e){}
 }
@@ -3315,6 +3359,9 @@ function switchTab(name){
 function init(){
   if(!initSb()) return;
   $('#loginBtn').onclick = doLogin;
+  $('#forgotBtn').onclick = doForgot;
+  $('#resetBtn').onclick = doResetPassword;
+  if(RECOVERY) showRecovery();
   $('#loginPass').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
   $('#refreshBtn').onclick = ()=>doRefresh();
   $('#monthSel').onchange = e=>{ S.selectedMonth=e.target.value; renderAll(); };
@@ -3359,9 +3406,9 @@ function init(){
       disarmAutoLock();
       if(data.session){ sb.auth.signOut(); }
       /* locked: stay on the login screen, PIN required */
-    } else if(data.session){ S.user=data.session.user; enterApp(); }
+    } else if(data.session && !RECOVERY){ S.user=data.session.user; enterApp(); }
   });
-  sb.auth.onAuthStateChange((_ev, session)=>{ if(session && !S.user && !autoLockArmed()){ S.user=session.user; enterApp(); } });
+  sb.auth.onAuthStateChange((ev, session)=>{ if(ev==='PASSWORD_RECOVERY'){ showRecovery(); return; } if(session && !S.user && !autoLockArmed() && !RECOVERY){ S.user=session.user; enterApp(); } });
 }
 init();
 </script>
