@@ -16,6 +16,9 @@ POST https://bahhyprccsdzmhwdsiod.supabase.co/functions/v1/add-entry
 
 সব এন্ট্রিতে `type` আর `date` (YYYY-MM-DD) আর `amount` (> 0) লাগবে।
 
+- অ্যাকাউন্ট আর ক্যাটাগরির নাম অ্যাপে যেমন আছে হুবহু তেমন লিখতে হবে, emoji সহ (যেমন `smoking 🚬`, `BRAC EPL (ODS2066) cash`)। নাম মিল না খেলে এন্ট্রি সেভ হবে না। আগে-পিছের ফাঁকা জায়গা (space) কেটে ফেলা হয়।
+- `request_id` (ঐচ্ছিক, string): একই এন্ট্রি ভুল করে দুইবার যাতে না যায়, তার জন্য। একই `request_id` আবার পাঠালে আগের ফলাফলই ফিরবে (`duplicate: true`), নতুন এন্ট্রি তৈরি হবে না। ভুল এন্ট্রি ঠিক করে একই `request_id` দিয়ে আবার পাঠানো যাবে।
+
 ### 1. খরচ (expense)
 
 ```json
@@ -31,9 +34,9 @@ POST https://bahhyprccsdzmhwdsiod.supabase.co/functions/v1/add-entry
 }
 ```
 
-- `category`: বাজেটের ৮ ক্যাটাগরির যেকোনো একটা (Rent, Groceries (Personal), Groceries (Mess), Dining Out, Transport, smoking, Others, Mess Others) বা নতুন ক্যাটাগরি।
+- `category`: বাজেটের ৮ ক্যাটাগরির যেকোনো একটা (Rent, Groceries (Personal), Groceries (Mess), Dining Out, Transport, smoking 🚬, Others, Mess Others) বা নতুন ক্যাটাগরি।
 - `payment_method`: cash / Brac / Nagad / DBBL / bKash / City Bank।
-- `account`: যে অ্যাকাউন্ট থেকে টাকা কাটবে (Cash, Brac, Nagad, DBBL, City Bank, bKash, Shanta Securities, BRAC EPL)।
+- `account`: যে অ্যাকাউন্ট থেকে টাকা কাটবে (Cash, Brac, Nagad, DBBL, City Bank, bKash, Shanta Securities, BRAC EPL (ODS2066) cash)।
 - `is_one_time` (ঐচ্ছিক): true হলে এই একটা এন্ট্রি বাজেট/গতির হিসাব থেকে বাদ যাবে, তবে লিস্টে থাকবে।
 - `doc_url` (ঐচ্ছিক): ডকুমেন্ট/ছবির লিংক।
 
@@ -94,12 +97,14 @@ POST https://bahhyprccsdzmhwdsiod.supabase.co/functions/v1/add-entry
   "daan_type": "deposit",
   "date": "2026-12-02",
   "amount": 1000,
+  "from_account": "DBBL",
   "section": "Dec daan",
   "note": "cash"
 }
 ```
 
 - `daan_type`: `deposit` (জমা) / `donation` (দান) / `fee` (চার্জ)।
+- `from_account`: শুধু `deposit`-এর জন্য লাগবে (যে অ্যাকাউন্ট থেকে টাকা City Bank-এ যাবে)। `donation`/`fee`-তে লাগবে না।
 
 ## উদাহরণ (curl)
 
